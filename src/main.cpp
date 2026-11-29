@@ -1567,6 +1567,26 @@ void parse_scripted_input(const char* specification) {
 #ifdef _WIN32
 LONG WINAPI report_unhandled_exception(EXCEPTION_POINTERS* exception) {
     const DWORD code = exception->ExceptionRecord->ExceptionCode;
+    std::fprintf(stderr, "[sote] fault context: quit_requested=%d vi=%d\n",
+        ultramodern::is_quitting(), vi_count.load());
+    if ((code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_IN_PAGE_ERROR) &&
+        exception->ExceptionRecord->NumberParameters >= 2) {
+        const auto* info = exception->ExceptionRecord->ExceptionInformation;
+        const auto* target = reinterpret_cast<const void*>(info[1]);
+        std::fprintf(stderr, "[sote] access=%s address=%p\n",
+            info[0] == 0 ? "read" : info[0] == 1 ? "write" :
+            info[0] == 8 ? "execute" : "unknown", target);
+        MEMORY_BASIC_INFORMATION page{};
+        if (VirtualQuery(target, &page, sizeof(page)) == sizeof(page)) {
+            const char* state = page.State == MEM_FREE ? "free" :
+                page.State == MEM_RESERVE ? "reserved" : "committed";
+            std::fprintf(stderr, "[sote] fault page: state=%s", state);
+            if (page.State == MEM_COMMIT)
+                std::fprintf(stderr, " protection=0x%lX", page.Protect);
+            std::fputc('\n', stderr);
+        }
+    }
+    std::fflush(stderr);
     const DWORD64 address =
         static_cast<DWORD64>(exception->ContextRecord->Rip);
     HANDLE process = GetCurrentProcess();
@@ -1594,18 +1614,6 @@ LONG WINAPI report_unhandled_exception(EXCEPTION_POINTERS* exception) {
             "[sote] native exception %08lX at %p\n",
             code,
             reinterpret_cast<void*>(address));
-    }
-    if (exception->ExceptionRecord->NumberParameters >= 2) {
-        std::fprintf(
-            stderr,
-            "[sote] access=%s address=%p\n",
-            exception->ExceptionRecord->ExceptionInformation[0] == 0
-                ? "read"
-                : (exception->ExceptionRecord->ExceptionInformation[0] == 1
-                       ? "write"
-                       : "execute"),
-            reinterpret_cast<void*>(
-                exception->ExceptionRecord->ExceptionInformation[1]));
     }
     if (SymGetLineFromAddr64(
             process, address, &line_displacement, &source_line)) {
@@ -2126,6 +2134,7 @@ LRESULT CALLBACK window_proc(
             }
             break;
         case WM_CLOSE:
+            std::fprintf(stderr, "[sote] window close requested at vi=%d\n", vi_count.load());
             release_game_mouse();
             ultramodern::quit();
             return 0;

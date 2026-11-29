@@ -167,6 +167,11 @@ endif()
 enable_testing()
 add_test(NAME controls_harness COMMAND controls_harness)
 
+add_executable(guest_shutdown_harness tools/guest_shutdown_harness.cpp)
+target_link_libraries(guest_shutdown_harness PRIVATE ultramodern)
+add_test(NAME guest_shutdown_harness COMMAND guest_shutdown_harness)
+set_tests_properties(guest_shutdown_harness PROPERTIES TIMEOUT 10)
+
 add_executable(modern_controls_harness tools/modern_controls_harness.cpp
     src/modern_controls.cpp src/controls_menu.cpp)
 target_include_directories(modern_controls_harness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
