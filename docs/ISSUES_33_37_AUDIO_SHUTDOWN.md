@@ -21,7 +21,24 @@ In 0.9.8 the thread cleaner exited when the quit flag was set. It joined only wo
 
 The current runtime tracks every guest thread context, wakes parked workers during shutdown, unwinds guest message waits and joins the workers before freeing RAM. The Windows build applies this through [the cumulative runtime patch](../patches/0012-n64modernruntime-current.patch).
 
-For #33 the binary establishes the failing read and its caller chain. Its log contains neither a quit event nor a memory-map snapshot. Shutdown is one possible explanation. The maintainer has asked what the reporter was doing immediately before the crash.
+## Issue #33 disposition
+
+**Keep #33 open.** The common stack and the release's guest-memory lifetime make the #37 shutdown race the leading explanation. The evidence confirms that the worker failed while reading its saved return address. It leaves open whether teardown had released the mapping or the worker calculated an invalid host address. A bad value *stored* in the return-address slot cannot explain this exception because the read itself failed before the guest could use the value. [Original report and maintainer follow-up](https://github.com/GTTeancum/SotE-Recomp/issues/33)
+
+**Address check.** The eight guest frames consume `0x158` bytes. The expected offset into the host allocation is `0x115774`. Subtracting that offset from the reported host addresses gives the following results.
+
+| Report | Host address in the exception record | Implied guest RAM allocation base |
+| --- | --- | --- |
+| #33 | `0x0000024F384A5774` | `0x0000024F38390000` |
+| #37 | `0x000001A78B3B5774` | `0x000001A78B2A0000` |
+
+Both inferred bases have the 64 KiB alignment measured on the Windows x64 validation host. This independently checks the low 16 bits of the expected offset against each report. Neither log records the actual allocation base, so the subtraction cannot establish the upper bits of the guest stack pointer or the page's mapping at the instant of the fault. [Windows allocation granularity](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-system_info)
+
+**Mapping lifetime.** The runtime pinned by 0.9.8 makes the first 512 MiB of guest RAM read/write at startup. Once the game is running, its release of that allocation follows the quit flag and thread cleanup. The same mapping spans level changes. With the expected stack pointer and RAM base, the release shutdown race explains exactly how this in-range read could fail. Confirming it for #33 requires evidence from the affected session, such as a dump showing the worker's registers, the mapping and the teardown thread. The reporter's last action would establish whether to pursue the close path or active play. [Release runtime allocation and teardown](https://github.com/N64Recomp/N64ModernRuntime/blob/ae1ffbb909d9f93c88c41830deb539f7feef5ed2/librecomp/src/recomp.cpp)
+
+**The 2,150-second timing.** The last reported VI, 128,844, corresponds to about 2,147.4 seconds at 60 Hz. That is close to the signed 32-bit microsecond boundary of 2,147.483648 seconds. The guest audio scheduler stores the timestamp in two 32-bit words and compares them as an unsigned pair. An isolated check ran the generated `func_80011F04` with the release runtime's multiply and divide helpers, a controlled tick input, and a stubbed audio dispatch. All 200,001 successive timestamps from 100,000 microseconds before the boundary to 100,000 after it matched. It dispatched audio work on both sides and restored its guest stack on every call. The VI and launcher clocks alone cannot date the reported exception to that boundary.
+
+A retained Windows development run crossed the reported duration in Echo Base after scripted transitions through Hoth, Ord Mantell and Skyhook. Its audio trace recorded buffer 43,133 at 2,150.080 seconds and buffer 43,530 at 2,169.864 seconds. It then logged `shutdown complete`. The executable's SHA-256 is `e6e69d61bf764e9ca43943d885290602ce17d360c5d47d16da02ee8f9381cbac`. This was a separate direct launch with SDL dummy audio. The retained logs establish audio queuing and shutdown for that run. They do not identify the reporter's level or last action. The logs are under `.local/confirm-open/windows-soak/`, and the isolated clock check is under `.local/issue33-37/clock-check/`.
 
 ## Windows diagnostics
 
