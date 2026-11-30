@@ -34,7 +34,7 @@ unsigned xb_binding_effective(int context,int action,unsigned native_mask);
 /* Normalized raw inputs; only invoke for live gameplay, never menu navigation.
    Publish RAW mx/my/rx/ry to Modern first; filtered mx/my are guest stick axes. */
 void xb_controller_filter(uint8_t* rdram,uint16_t* buttons,float* mx,float* my,
-                          float rx,float ry,float lt,float rt);
+                          float rx,float ry,float lt,float rt,int right_stick_click);
 void xb_cheats_tick(uint8_t* rdram);
 unsigned xb_rapid_fire(unsigned buttons);
 #ifdef __cplusplus

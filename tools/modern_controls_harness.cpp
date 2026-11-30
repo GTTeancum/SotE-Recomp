@@ -97,6 +97,8 @@ int main() {
     check(get<float>(ram,stack+0x8C)==1.2f &&
         get<float>(ram,cameras+6*128+0x70)==20,
         "shoulder eye offset precedes collision and target follows weapon");
+    put<int16_t>(ram,0x80113098,60);
+    put<int16_t>(ram,0x8011309A,60);
     sote_modern_decode(ram.data(),object,stack);
     check(get<int16_t>(ram,stack+0x17E)==1 && get<int16_t>(ram,stack+0x170)==1,
         "simultaneous forward movement and strafe");
@@ -115,33 +117,21 @@ int main() {
     sote_modern_begin(ram.data(),object);
     sote_modern_yaw(ram.data(),object);
     check(get<float>(ram,object+0xA4)==0,"release stops yaw immediately");
-    // Sweep the actual post-decoder hook, including angles inside the native
-    // strafe minimum, on a circular stick at two radii.
-    for (float radius : {0.5f, 1.0f}) {
-        for (int degrees = 0; degrees < 360; degrees += 5) {
-            const float angle = degrees * 0.01745329252f;
-            Stick raw{radius * std::sin(angle), radius * std::cos(angle)};
-            publish({raw, {}, true});
-            sote_modern_begin(ram.data(), object);
-            sote_modern_decode(ram.data(), object, stack);
-            if (std::abs(raw.x) > 0 && std::abs(raw.x) < .3f)
-                put(ram, stack+0x160, .3f);
-            sote_modern_move_magnitudes(ram.data(), object, stack);
-            const Stick expected = shape_stick(raw,live_tuning.movement_deadzone,1);
-            check(std::abs(get<float>(ram,stack+0x160)-1.25f*std::abs(expected.x)) < .0001f &&
-                  std::abs(get<float>(ram,stack+0x15C)-1.25f*std::abs(expected.y)) < .0001f,
-                  "native ground movement preserves analog heading and magnitude");
-        }
-    }
-    publish({{}, {}, true});
-    sote_modern_begin(ram.data(), object);
-    check(!sote_modern_strafing(ram.data(), object, stack), "released stick keeps retail braking");
-    publish({{1, 0}, {}, true});
+    // These slots contain the outputs of the two different retail axis curves.
+    put(ram, stack+0x160, .84f);
+    put(ram, stack+0x15C, .12f);
+    publish({{.98f, .20f}, {}, true});
     sote_modern_begin(ram.data(), object);
     sote_modern_decode(ram.data(), object, stack);
-    check(sote_modern_strafing(ram.data(), object, stack), "held strafe keeps running drag");
-    put<int16_t>(ram, stack + 0x170, 0);
-    check(!sote_modern_strafing(ram.data(), object, stack), "disabled strafe keeps retail braking");
+    check(get<float>(ram,stack+0x160)==.84f && get<float>(ram,stack+0x15C)==.12f,
+        "Modern routes strafe while retaining native movement magnitudes");
+    put<int16_t>(ram,0x80113098,10);
+    put<int16_t>(ram,0x8011309A,-11);
+    sote_modern_decode(ram.data(),object,stack);
+    check(get<int16_t>(ram,stack+0x170)==0 && get<int16_t>(ram,stack+0x17C)==1,
+        "Modern honors the retail axis threshold before the minimum strafe speed");
+    put<int16_t>(ram,0x80113098,60);
+    put<int16_t>(ram,0x8011309A,60);
     publish({{}, {}, true});
     sote_modern_begin(ram.data(), object);
     const float held_pitch = pitch_degrees();
@@ -368,6 +358,12 @@ int main() {
         sote_flight_camera_owner(flight.data(),object,1);
         put(flight,0x800D08A8,int32_t(7));sote_flight_camera_apply(flight.data());
         check(std::memcmp(flight.data()+(cam&0x7FFFFF)+0x14,identity,sizeof(identity))==0,"scripted flyby excluded");
+        put(flight,0x8013CE0E,int16_t(30));put(flight,0x800D08A8,int32_t(5));
+        sote_flight_camera_owner(flight.data(),object,4);
+        publish({{}, {1,0}, true});
+        for(int n=0;n<30;++n){sote_flight_camera_begin(flight.data());sote_flight_camera_apply(flight.data());}
+        check(get<float>(flight,cam+0x24)>.99f && get<float>(flight,cam+0x44)<-9.9f,"Outrider exterior view after cockpit toggle orbits with the stick");
+        sote_flight_camera_begin(flight.data());
         sote::controls_menu::cycle_scheme(SchemeSlot::OnFoot,1);
         put(flight,0x800D08A8,int32_t(6));sote_flight_camera_apply(flight.data());
         check(std::memcmp(flight.data()+(cam&0x7FFFFF)+0x14,identity,sizeof(identity))==0,"Classic flight camera unchanged");

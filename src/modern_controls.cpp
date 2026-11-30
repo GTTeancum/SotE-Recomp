@@ -314,35 +314,16 @@ extern "C" void sote_modern_decode(uint8_t* ram, uint32_t object, uint32_t stack
     if (!active || owner != object) return;
     // 74FA4's decoded directions: forward/back, turn left/right, strafe left/right.
     // Replace before the native stun/death gates, not after them.
-    write<int16_t>(ram, stack + 0x17E, frame.move.y > 0);
-    write<int16_t>(ram, stack + 0x17C, frame.move.y < 0);
+    // Retail tests each calibrated axis against +/-0.1 after division by 100.
+    const auto x = read<int16_t>(ram, 0x80113098);
+    const auto y = read<int16_t>(ram, 0x8011309A);
+    write<int16_t>(ram, stack + 0x17E, y > 10);
+    write<int16_t>(ram, stack + 0x17C, y < -10);
     write<int16_t>(ram, stack + 0x17A, 0);
     write<int16_t>(ram, stack + 0x178, 0);
-    write<int16_t>(ram, stack + 0x172, frame.move.x < 0);
-    write<int16_t>(ram, stack + 0x170, frame.move.x > 0);
-    write<float>(ram, stack + 0x160, std::fabs(frame.move.x));
-    write<float>(ram, stack + 0x15C, std::fabs(frame.move.y));
-}
-
-extern "C" void sote_modern_move_magnitudes(uint8_t* ram, uint32_t object, uint32_t stack) {
-    using namespace sote::modern_controls;
-    if (!active || owner != object) return;
-    // The retail decoder boosts forward by 1.25 and snaps shallow strafing
-    // to 0.3. Keep its full running speed across the stick circle. Read its
-    // direction gates back so stun, death and scripted input locks still win.
-    constexpr float run_scale = 1.25f;
-    if (read<int16_t>(ram, stack + 0x172) || read<int16_t>(ram, stack + 0x170))
-        write<float>(ram, stack + 0x160, std::fabs(frame.move.x) * run_scale);
-    if (read<int16_t>(ram, stack + 0x17E) || read<int16_t>(ram, stack + 0x17C))
-        write<float>(ram, stack + 0x15C, std::fabs(frame.move.y) * run_scale);
-}
-
-// The retail drag calculation multiplies by another 0.9 when there is no
-// forward/back input. Keep that braking behavior for a released stick.
-extern "C" uint32_t sote_modern_strafing(uint8_t* ram, uint32_t object, uint32_t stack) {
-    using namespace sote::modern_controls;
-    return active && owner == object && frame.move.x != 0.0f &&
-        (read<int16_t>(ram, stack + 0x172) || read<int16_t>(ram, stack + 0x170));
+    write<int16_t>(ram, stack + 0x172, x < -10);
+    write<int16_t>(ram, stack + 0x170, x > 10);
+    // Both axis magnitudes are already decoded by the game from the guest stick.
 }
 
 extern "C" void sote_modern_train_begin(uint8_t* ram, uint32_t object) {
@@ -355,14 +336,15 @@ extern "C" void sote_modern_train_begin(uint8_t* ram, uint32_t object) {
 extern "C" void sote_modern_train_decode(uint8_t* ram, uint32_t object, uint32_t stack) {
     using namespace sote::modern_controls;
     if (!active || owner != object || level_event != 8) return;
-    write<int16_t>(ram, stack + 0x1BE, frame.move.y > 0);
-    write<int16_t>(ram, stack + 0x1BC, frame.move.y < 0);
+    // Retail tests each calibrated axis against +/-0.1 after division by 100.
+    const auto x = read<int16_t>(ram, 0x80113098);
+    const auto y = read<int16_t>(ram, 0x8011309A);
+    write<int16_t>(ram, stack + 0x1BE, y > 10);
+    write<int16_t>(ram, stack + 0x1BC, y < -10);
     write<int16_t>(ram, stack + 0x1BA, 0);
     write<int16_t>(ram, stack + 0x1B8, 0);
-    write<int16_t>(ram, stack + 0x1B2, frame.move.x < 0);
-    write<int16_t>(ram, stack + 0x1B0, frame.move.x > 0);
-    write<float>(ram, stack + 0x19C, std::fabs(frame.move.y));
-    write<float>(ram, stack + 0x1A0, std::fabs(frame.move.x));
+    write<int16_t>(ram, stack + 0x1B2, x < -10);
+    write<int16_t>(ram, stack + 0x1B0, x > 10);
 }
 
 extern "C" void sote_modern_train_yaw(uint8_t* ram, uint32_t object) {
@@ -503,10 +485,12 @@ extern "C" void sote_flight_camera_apply(uint8_t* ram) {
         v = {};
         return;
     }
+    // The Outrider also selects exterior camera 5 when cycling out of its cockpit.
+    const bool exterior = mode == 6 || (event == 30 && mode == 5);
     if((event!=3 && event!=30) || !flight_address(v.object) ||
         sote::controls_menu::current_scheme(sote::controls_menu::SchemeSlot::OnFoot)!=
             sote::controls_menu::ControlScheme::Modern || !input.connected ||
-        (mode!=4 && mode!=6)) {
+        (mode!=4 && !exterior)) {
         v.yaw=v.pitch=0;v.mode=-1;return;
     }
     if(v.mode!=mode){v.yaw=v.pitch=0;v.mode=mode;}
@@ -541,7 +525,7 @@ extern "C" void sote_flight_camera_apply(uint8_t* ram) {
     std::memcpy(v.applied,v.original,sizeof(v.applied));
     auto set=[&](int index,FlightVec a){v.applied[index]=a.x;v.applied[index+1]=a.y;v.applied[index+2]=a.z;};
     set(0,nr);set(4,nf);set(8,nu);
-    if(mode==6) {
+    if(exterior) {
         FlightVec pivot=read<FlightVec>(ram,v.object+0x50);
         FlightVec eye{v.original[12],v.original[13],v.original[14]};
         set(12,pivot+rotate(eye-pivot));

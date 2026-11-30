@@ -1374,8 +1374,14 @@ void poll_input() {
                 raw_axis_to_unit(raw_lx), -raw_axis_to_unit(raw_ly)};
     sote::modern_controls::publish({modern_move,
         {raw_axis_to_unit(raw_rx), raw_axis_to_unit(raw_ry)}, !menu});
-    if (x == 0.0f) x = keyboard_x;
-    if (y == 0.0f) y = keyboard_y;
+    if (modern_keyboard && (keyboard_x != 0 || keyboard_y != 0)) {
+        const auto move = modern_controls::shape_stick(modern_move, controls.on_foot.movement_deadzone, 1.0f);
+        x = move.x * n64_stick_scale;
+        y = move.y * n64_stick_scale;
+    } else {
+        if (x == 0.0f) x = keyboard_x;
+        if (y == 0.0f) y = keyboard_y;
+    }
 
     const int8_t sx = static_cast<int8_t>(
         std::clamp(x, -1.0f, 1.0f) * 127.0f);

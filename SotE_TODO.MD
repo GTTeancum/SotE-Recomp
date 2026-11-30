@@ -1,14 +1,18 @@
 # TODO
 
-Issue #31 was reopened on November 22 after a player retest.
-
 ## Local playtest and prototype
+
+Maintainer completed a full playthrough with no noticeable issues.
+
+- [ ] Use Dash's existing first-person blaster model for every on-foot weapon selection, matching what he carries in third person. Check that switching weapons keeps the model visible and fires the selected shot.
 
 - [ ] Review the first-person pose of Dash’s original forearm, hand, and blaster in Escape from Echo Base, including walking bob and firing recoil.
 
 - [ ] In first person, the bolt appears to the left of the visible muzzle. Investigate a view-specific alignment correction and verify the third-person shot trajectory stays intact.
 
 ## XBOX
+
+- [ ] Maintainer to spot-play the final rebuilt version on retail Xbox.
 
 - [x] All ten HD level-select previews use the V1 artwork. Verified all 120 tile draws on the retail Xbox at 720p.
 - [ ] Listen for the intermittent electronic stutter during Battle of Hoth on retail hardware. The same steering and firing run measured 18 gaps before the Xbox audio change and zero afterward.
@@ -19,20 +23,11 @@ Issue #31 was reopened on November 22 after a player retest.
 
 ## Open GitHub issues
 
-### [#31 - Control stick movement fade](https://github.com/GTTeancum/SotE-Recomp/issues/31)
+Checked November 29, 2026.
 
-Filed November 17, 2026.
-
-- [ ] Reproduce the movement fade at the breaking-ice crossing and fix it. The earlier open-ground checks missed the reported behavior.
-
-### Other open reports as of November 24
-
-- [#26](https://github.com/GTTeancum/SotE-Recomp/issues/26) Verify PC movie timing in a playthrough before closing.
-- [#30](https://github.com/GTTeancum/SotE-Recomp/issues/30) Flying camera only. See [implementation and test notes](docs/ISSUE_30_FLIGHT_CAMERA.md).
-- [#33](https://github.com/GTTeancum/SotE-Recomp/issues/33) Access violation after about 2,150 seconds.
-- [#34](https://github.com/GTTeancum/SotE-Recomp/issues/34) Main section of Options is inaccessible.
-- [#35](https://github.com/GTTeancum/SotE-Recomp/issues/35) Selected Options items need a clearer indicator.
-- [#36](https://github.com/GTTeancum/SotE-Recomp/issues/36) Back leaves the Rename keyboard visible.
+- [#30](https://github.com/GTTeancum/SotE-Recomp/issues/30) Modern right-stick free look is implemented for the Hoth snowspeeder and piloted Outrider. See the [flight camera notes](docs/ISSUE_30_FLIGHT_CAMERA.md).
+- [#33](https://github.com/GTTeancum/SotE-Recomp/issues/33) Windows 0.9.8 faulted while restoring the return address from the guest audio thread's stack. It is the same slot and call chain as #37. The reporter's last action is unknown. See the [release binary analysis](docs/ISSUES_33_37_AUDIO_SHUTDOWN.md).
+- [#37](https://github.com/GTTeancum/SotE-Recomp/issues/37) Closing Windows 0.9.8 could release guest memory while the audio thread was still using it. The current runtime joins all guest threads before releasing that memory. See the [release binary analysis](docs/ISSUES_33_37_AUDIO_SHUTDOWN.md).
 
 ## Working boundaries
 

@@ -189,15 +189,20 @@ extern "C" void xb_cheats_tick(uint8_t* rdram){
     sote::cheats::Settings s{};s.infinite_health=extras[5];s.infinite_lives=extras[6];s.infinite_ammo=extras[7];s.infinite_missiles=extras[8];s.infinite_vehicle_health=extras[9];
     cheat_state.apply(rdram,s,level,onfoot,sote_outrider_status[0],sote_outrider_status[2]&&sote_vi_count-sote_outrider_status[1]<=12);
 }
-extern "C" void xb_controller_filter(uint8_t* rdram,uint16_t* buttons,float* mx,float* my,float rx,float ry,float lt,float rt){
+extern "C" void xb_controller_filter(uint8_t* rdram,uint16_t* buttons,float* mx,float* my,float rx,float ry,float lt,float rt,int right_stick_click){
     initialize();*buttons&=uint16_t(~0x40U);const unsigned event=sote::cheats::State::read<uint16_t>(rdram,0x8013CE0E);
     float x=axis(*mx,values[4]/100.f,extras[1]/100.f),y=axis(*my,values[4]/100.f,extras[1]/100.f);
     lt=std::max(0.f,axis(lt,extras[3]/100.f,extras[4]/100.f));rt=std::max(0.f,axis(rt,extras[3]/100.f,extras[4]/100.f));
     // Match the PC Modern pad aliases, not the Classic canonical mapping.
     // Right-stick look is analogue only in Modern: never synthesize C actions.
     const bool foot_modern=modern&&sote::modern_controls::on_foot_active();
+    const bool flight_look = modern && sote_controls_status[1] && sote_controls_status[4] == event &&
+        ((event == 3 && sote_controls_status[2] == 1) || (event == 30 && sote_controls_status[2] == 4));
     const unsigned physical=*buttons;
-    if(foot_modern) {
+    if(foot_modern && !flight_look) {
+        const auto move = sote::modern_controls::shape_stick({*mx, *my}, tuning.on_foot.movement_deadzone, 1.0f);
+        x = move.x;
+        y = move.y;
         *buttons=uint16_t(physical&~0xE03fU);
         if(physical&0x8000)*buttons|=0x8000;
         if(physical&0x4000)*buttons|=0x0004;
@@ -208,9 +213,14 @@ extern "C" void xb_controller_filter(uint8_t* rdram,uint16_t* buttons,float* mx,
         if(rt>0)*buttons|=0x4000;
     } else {
         if(rt>0)*buttons|=0x2000;
-        const float aim_threshold=std::min(.999f,values[5]/float(extras[2]));
-        if(rx>aim_threshold)*buttons|=1;if(rx<-aim_threshold)*buttons|=2;
-        if(ry>aim_threshold)*buttons|=4;if(ry<-aim_threshold)*buttons|=8;
+        if (flight_look) {
+            // The camera already receives the analog axes through xb_modern_publish.
+            if (right_stick_click) *buttons |= 0x0001; // C-right cycles the native view.
+        } else {
+            const float aim_threshold=std::min(.999f,values[5]/float(extras[2]));
+            if(rx>aim_threshold)*buttons|=1;if(rx<-aim_threshold)*buttons|=2;
+            if(ry>aim_threshold)*buttons|=4;if(ry<-aim_threshold)*buttons|=8;
+        }
     }
     if(extras[0]&&event==17&&sote_bike_status[0]&&sote_vi_count-sote_bike_status[2]<=12){
         // PC Modern bike: nonlinear steering + low-pass, duty-cycled real

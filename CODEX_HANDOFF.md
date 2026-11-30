@@ -6,7 +6,7 @@ Updated November 24, 2026. Continue in GTTeancum/SotE-Recomp on `main`. The late
 
 1. Open [the playtest TODO](SotE_TODO.MD) for current work and GitHub issue links. On Xbox, listen for the intermittent Battle of Hoth audio stutter and check Modern vertical look with a physical controller, with Invert Y both off and on.
 2. Check the first-person blaster while walking, standing still on the moving train, and firing. Native 720p frames on retail hardware showed the original blaster in Escape from Echo Base and Ord Mantell. The ammo HUD overlaps the lower model in both. Bob and recoil still need visual review. The reported bolt offset is a separate TODO.
-3. Reproduce issue #31 at the breaking-ice crossing. Earlier open-ground tests missed it. For #26, the latest maintainer comment requests a playthrough of the PC cutscene timing before closure. For #30, only the flying camera is in scope. Review #33 through #36 for the crash and menu reports.
+3. Issue #31 was compared at 32 matched stick angles. The two substantial backward-strafe dips in Windows Classic also occur in retail. Modern now uses the native movement curves. The rebuilt Windows game passed the 32-angle comparison in Echo Base. For #26, the latest maintainer comment requests a playthrough of the PC cutscene timing before closure. For #30, only the flying camera is in scope. Review #33 through #36 for the crash and menu reports.
 
 ## November 25 desktop follow-up
 

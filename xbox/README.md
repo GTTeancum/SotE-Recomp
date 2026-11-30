@@ -1,5 +1,7 @@
 # Original Xbox port
 
+For retail console access, XBE identity checks, live memory reads and native captures, see the [Xbox debugging guide](DEBUGGING.md).
+
 Started November 5, 2026. This is a separate NXDK target on `main`; the existing
 Windows/Linux build is unchanged. Tool locations were verified against the
 Jedi Power Battles repository.

@@ -151,7 +151,8 @@ void osContGetReadData_recomp(uint8_t* rdram,recomp_context* ctx) {
     } else {
         xb_controller_filter(rdram,&buttons,&mx,&my,rx/32768.0f,ry/32768.0f,
           SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_TRIGGERLEFT)/32767.0f,
-          SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_TRIGGERRIGHT)/32767.0f);
+          SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_TRIGGERRIGHT)/32767.0f,
+          SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_RIGHTSTICK));
         x=(int)(mx*32768.0f);y=(int)(-my*32768.0f);
     }
     buttons=gameplay_buttons(rdram,buttons);
