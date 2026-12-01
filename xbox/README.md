@@ -15,13 +15,11 @@ limitations. The earlier SDK leak investigation is in
 
 ### Prepare a playable folder on Windows
 
-If you already have the Xbox build, use Windows PowerShell to combine the folder containing `default.xbe` with your own USA revision 1.2 big-endian ROM. Choose a new destination folder under an existing directory. For example, from the repository root:
+Open **SotE-Xbox-Prep.exe** on Windows. Choose your Xbox build’s `default.xbe`, your USA revision 1.2 big-endian ROM, and the parent directory for a new `SotE` folder.
 
-```powershell
-.\xbox\tools\prepare_install.ps1 -GameDirectory '.\build\xbox\disc' -RomPath '.\SotE_Recompiled\sote.us.v1.2.z64' -OutputDirectory '.\build\xbox\SotE'
-```
+To convert the desktop HD pack, select its extracted `textures` folder containing both `SotE_AI_Upscale` and `SotE_V1_HD` with their binding manifests. The prep tool resizes textures to Xbox power-of-two dimensions up to 256 pixels per side, builds mipmaps, and writes the Xbox bundle and indexes. Leave this field blank to use the Xbox bundle beside the XBE if present, or the original game textures otherwise.
 
-Transfer the resulting `SotE` folder to your Xbox games directory and launch `default.xbe`. The script verifies the ROM, assigns the filename the game opens, and copies the bundled HD pack when present. It leaves developer input scripts and test settings behind. A prebuilt XBE requires no compiler or Windows software installation.
+Transfer the prepared `SotE` folder to your Xbox games directory and launch `default.xbe`.
 
 From `C:\Programming\GitHub\!!ARCHIVED\N64Recomp`:
 

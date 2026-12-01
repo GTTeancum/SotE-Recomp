@@ -72,11 +72,15 @@ def main():
     parser.add_argument('output', type=pathlib.Path)
     parser.add_argument('--bundled', action='store_true', help='Write one Xbox texture bundle plus its two indexes')
     args = parser.parse_args()
-    args.output.mkdir(parents=True, exist_ok=True)
+    print(build_pack(args.source, args.output, args.bundled))
+
+
+def build_pack(source, output, bundled=True, progress=None):
+    output.mkdir(parents=True, exist_ok=True)
     slots, hashes = {}, {}
     preview_art = {}
     for name in ('SotE_AI_Upscale', 'SotE_V1_HD'):
-        directory = args.source / name
+        directory = source / name
         paths = {row['hashes']['rt64']: directory / (row['path'] + '.png')
                  for row in json.loads((directory / 'rt64.json').read_text())['textures']}
         if name == 'SotE_V1_HD':
@@ -101,15 +105,17 @@ def main():
 
     assets = {}
     paths = sorted(set(slots.values()) | set(hashes.values()))
-    writer = write_bundle(args.output, args.output / 'textures.xhb', len(paths)) if args.bundled else nullcontext()
+    writer = write_bundle(output, output / 'textures.xhb', len(paths)) if bundled else nullcontext()
     with writer as append:
         for idx, path in enumerate(paths):
+            if progress and idx % 16 == 0:
+                progress(f"Converting texture {idx + 1:,} of {len(paths):,}")
             with Image.open(path) as image:
                 w, h, mip_format, blob = retail_texture(image)
             if append:
                 append(blob)
             else:
-                group = args.output / f'{idx >> 8:02x}'
+                group = output / f'{idx >> 8:02x}'
                 group.mkdir(exist_ok=True)
                 (group / f'{idx:04x}.bin').write_bytes(blob)
             assets[path] = (idx, w, h, mip_format, len(blob))
@@ -117,11 +123,12 @@ def main():
             ('index.bin', b'XHD1', '<22I', slots),
             ('hash_index.bin', b'XHH1', '<Q5I', hashes),
         ):
-            with (args.output / filename).open('wb') as out:
+            with (output / filename).open('wb') as out:
                 out.write(struct.pack('<4sII', magic, 1, len(mapping)))
                 for key, path in sorted(mapping.items()):
                     words = key if isinstance(key, tuple) else (key,)
                     out.write(struct.pack(spec, *words, *assets[path]))
-    print(f'{len(assets)} assets, {len(slots)} source slots, {len(hashes)} content hashes, '
+    return (f'{len(assets)} assets, {len(slots)} source slots, {len(hashes)} content hashes, '
           f'{sum(record[-1] for record in assets.values()):,} payload bytes')
+
 if __name__=='__main__':main()
