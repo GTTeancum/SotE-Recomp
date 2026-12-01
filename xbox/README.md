@@ -13,6 +13,16 @@ limitations. The earlier SDK leak investigation is in
 
 ## Build and test
 
+### Prepare a playable folder on Windows
+
+If you already have the Xbox build, use Windows PowerShell to combine the folder containing `default.xbe` with your own USA revision 1.2 big-endian ROM. Choose a new destination folder under an existing directory. For example, from the repository root:
+
+```powershell
+.\xbox\tools\prepare_install.ps1 -GameDirectory '.\build\xbox\disc' -RomPath '.\SotE_Recompiled\sote.us.v1.2.z64' -OutputDirectory '.\build\xbox\SotE'
+```
+
+Transfer the resulting `SotE` folder to your Xbox games directory and launch `default.xbe`. The script verifies the ROM, assigns the filename the game opens, and copies the bundled HD pack when present. It leaves developer input scripts and test settings behind. A prebuilt XBE requires no compiler or Windows software installation.
+
 From `C:\Programming\GitHub\!!ARCHIVED\N64Recomp`:
 
 ```powershell
