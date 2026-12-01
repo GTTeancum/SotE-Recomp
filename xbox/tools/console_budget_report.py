@@ -95,7 +95,7 @@ def report(run, partial=False):
     # The runner writes identity.json from finally even on a monitor timeout.
     # Its existence proves build identity, NOT successful run completion.
     result = dict(xbe=ident.get("xbe_sha256"), build_identity_written=bool(ident),
-                  verified_boot_identity=(crcs == {(0x3929AAE9,0xA2F391AE)}),
+                  verified_boot_identity=(bool(crcs) and crcs <= {(0x3929AAE9,0xA2F391AE), (0xE8727549,0xA2F391AE)}),
                   rom_backend_errors=io_errors,
                   samples=s[1], query_errors=s[2], total_physical=s[3], used_last=s[4],
                   highest_observed_used=s[5], available_at_that_peak=s[6],

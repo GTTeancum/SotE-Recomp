@@ -19,6 +19,10 @@ Open **SotE-Xbox-Prep.exe** on Windows. Choose your Xbox build’s `default.xbe`, 
 
 To convert the desktop HD pack, select its extracted `textures` folder containing both `SotE_AI_Upscale` and `SotE_V1_HD` with their binding manifests. The prep tool resizes textures to Xbox power-of-two dimensions up to 256 pixels per side, builds mipmaps, and writes the Xbox bundle and indexes. Leave this field blank to use the Xbox bundle beside the XBE if present, or the original game textures otherwise.
 
+The XBE uses the title **Star Wars: Shadows of the Empire** and homebrew title ID `534F5445`. The dashboard memory browser shows **Game Progress**. On first boot the game moves existing SotE campaign records from the title folder into its save container. Controls stay in the title folder.
+
+The Windows and Linux NXDK builds embed the title information and the 128-pixel title and 64-pixel save icons after linking. The XPR resources were built from the repository's game icon using the [Perfect Dark X dashboard asset procedure](https://github.com/GTTeancum/Perfect-Dark-X/blob/46aa1ed530008060a0ee6a0b90d47590b5f400ed/NXDK_ICON.MD).
+
 Transfer the prepared `SotE` folder to your Xbox games directory and launch `default.xbe`.
 
 From `C:\Programming\GitHub\!!ARCHIVED\N64Recomp`:
@@ -207,7 +211,7 @@ The title run completed 1,315 game buffers, consumed 5.7 MB of PCM and contained
 nonzero samples. Audible correctness and S/PDIF output remain unverified; this
 adapter currently enables analog PCM only. No shared SDK files were modified.
 
-EEPROM saves use two checksummed files under E:\UDATA\534f5445, flushing and
+EEPROM saves use two checksummed files under `E:\UDATA\534f5445\000000000001`, flushing and
 verifying the inactive copy before committing. 527 target checks cover empty
 state, write/reopen, recovery from a truncated newest copy and refusal to erase
 two damaged copies. The original game initialized 32 generations on the first

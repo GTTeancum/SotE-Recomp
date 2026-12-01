@@ -31,6 +31,10 @@ with tempfile.TemporaryDirectory() as d:
     assert r["all_scheduled_jumps_presented"] and b.fixture_failures(r)==["no saved XBE identity"]
     write(p/"identity.json",dict(xbe_sha256="a"*64,config=cfg))
     assert not b.fixture_failures(b.report(p))
+    canonical=copy.deepcopy([a,c])
+    for sample in canonical:sample["sote_xbox_status"][4]=0xe8727549
+    write(p/"telemetry.json",canonical)
+    assert b.report(p)["verified_boot_identity"]
     write(p/"telemetry.json",[a,row(2,2,456,ok=False)])
     r=b.report(p);assert r["build_identity_written"] and not r["all_scheduled_jumps_presented"]
     assert r["unseen_scripted_checkpoints"]==[(2,2)] and len(b.fixture_failures(r))==1

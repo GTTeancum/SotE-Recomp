@@ -227,7 +227,7 @@ int main(void) {
         crc=crc_update(crc,buffer,sizeof(buffer));
     }
     sote_xbox_status.rom_crc=~crc;
-    if(~crc!=SOTE_ROM_CRC || xb_rom_raw(0x1F30,header,sizeof(header)) || memcmp(header,"Ogre",4)) {
+    if((~crc!=0xE8727549u && ~crc!=0x3929AAE9u) || xb_rom_raw(0x1F30,header,sizeof(header)) || memcmp(header,"Ogre",4)) {
         xb_rom_close();fail(4);
     }
     uint32_t start=be32(header+8),end=be32(header+12);

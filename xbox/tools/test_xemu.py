@@ -277,7 +277,7 @@ def main():
                 level_unlock_fixture=args.unlock_levels,
                 input_script_sha256=hashlib.sha256(input_data).hexdigest(),
                 foundation_passed=bool(status and len(status)==22 and status[10]==128 and status[12]==35 and status[21]==48
-                    and status[17]==12 and status[20]==11 and status[4]==int(identity['rom_crc'],16)
+                    and status[17]==12 and status[20]==11 and status[4] in (0x3929AAE9,0xE8727549)
                     and status[5]==int(identity['image_crc'],16)
                     and subsystems.get('sote_texture_checks')==[8197]
                     and subsystems.get('sote_texture_key_checks')==[4097]

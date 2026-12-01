@@ -4,6 +4,16 @@ The active performance goal uses the retail Xbox at native 1280 Ã— 720 with
 extended draw distance and the scaled HD texture pack. The dated emulator
 checks below document earlier port bring-up.
 
+## December 1, 2026 retail startup and dashboard checks
+
+The withdrawn 0.9.9 executable (SHA-256 prefix `986ed2ea18dd`) stopped on the retail Xbox at bootstrap stage 1, error 4, with zero presented frames when launched with the canonical USA Rev 2 ROM. The recorded ROM CRC was `E8727549`. The build had embedded the CRC of the developer's alternate dump, `3929AAE9`.
+
+The corrected XBE (SHA-256 `1e2d234c7dec72fba96953f2ea3221ab99d131c461f9bcc101d15496b0f6f42c`) reached game stage 5 from a clean HDD install with each ROM. Both produced game image CRC `A2F391AE`. A separate run used title-local input through the regular title, profile and level menus. The Xbox framebuffer showed the title artwork and then the player snowspeeder, Hoth terrain and HUD. The game wrote a fresh campaign to the dashboard save container and loaded its latest checksummed generation (36) on restart with zero save errors.
+
+The certificate and dashboard metadata identify **Star Wars: Shadows of the Empire**, title ID `534F5445`. The console's Saved Games volume contained the expected title and **Game Progress** metadata. The 128×128 title icon and 64×64 save icon read back from that volume matched the embedded XPR resources byte for byte. Both decoded to the project artwork. This check covered the stored resources; the dashboard Memory browser was not operated.
+
+The 720p hardware sweep entered all ten levels using scene fixtures. Every native capture was inspected. Movement, firing, audio buffer completion and the renderer's four-way comparisons passed the sweep verifier. This exercise covered level entry; it did not measure analogue audio quality or complete the campaign. The packaged Windows prep executable's conversion code produced the exact three shipped Xbox texture files from the desktop pack.
+
 ## Retail Xbox polygon regression
 
 The train scene exposed stale vertices in NV2A's vertex-array cache. On a

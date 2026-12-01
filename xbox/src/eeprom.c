@@ -8,6 +8,7 @@
 #include <string.h>
 #include "runtime.h"
 #include "hardware_test.h"
+#include "dashboard_save.h"
 
 /* Two independently checksummed copies. Never truncate the active copy;
    advance the in-memory image only after the other copy is flushed/verified. */
@@ -33,7 +34,7 @@ static int read_copy(const char* path,record* r) {
 }
 static int open_journal(journal* j,const char* stem) {
     memset(j,0,sizeof(*j));j->active=-1;
-    for(unsigned i=0;i<2;i++)snprintf(j->path[i],sizeof(j->path[i]),xb_hardware_test?"D:\\%s%u.bin":"E:\\UDATA\\534f5445\\%s%u.bin",stem,i);
+    for(unsigned i=0;i<2;i++)snprintf(j->path[i],sizeof(j->path[i]),xb_hardware_test?"D:\\%s%u.bin":XB_SAVE_DIR "\\%s%u.bin",stem,i);
     record copies[2];int state[2]={read_copy(j->path[0],&copies[0]),read_copy(j->path[1],&copies[1])};
     if(state[0]==1)j->active=0;
     if(state[1]==1 && (j->active<0 || (int32_t)(copies[1].generation-copies[0].generation)>0))j->active=1;
@@ -69,7 +70,20 @@ static int directory(const char* path) {
 static int mount_save(void) {
     if(xb_hardware_test)return 1;
     if(!nxIsDriveMounted('E') && !nxMountDrive('E',"\\Device\\Harddisk0\\Partition1\\"))return 0;
-    return directory("E:\\UDATA") && directory("E:\\UDATA\\534f5445");
+    static int ready;
+    if(ready)return 1;
+    if(!directory("E:\\UDATA") || !directory(XB_TITLE_DIR) || !directory(XB_SAVE_DIR))return 0;
+    /* Older builds stored the two campaign records directly in the title folder. */
+    for(unsigned i=0;i<2;i++) {
+        char old[96],dest[96];
+        snprintf(old,sizeof(old),XB_TITLE_DIR "\\eeprom%u.bin",i);
+        snprintf(dest,sizeof(dest),XB_SAVE_DIR "\\eeprom%u.bin",i);
+        if(GetFileAttributesA(old)!=INVALID_FILE_ATTRIBUTES &&
+           GetFileAttributesA(dest)==INVALID_FILE_ATTRIBUTES && !MoveFileA(old,dest))return 0;
+    }
+    xb_save_metadata();
+    ready=1;
+    return 1;
 }
 static int initialize(void) {
     if(!initialized){initialized=1;if(!mount_save() || !open_journal(&game,"eeprom"))sote_save_status.errors++;}
@@ -105,7 +119,7 @@ static void verify(int ok) {
 void xb_save_selftest(void) {
     /* Isolated fixture files; never touch campaign EEPROM copies. */
     verify(mount_save());journal test;
-    for(unsigned i=0;i<2;i++){char p[96];snprintf(p,sizeof(p),xb_hardware_test?"D:\\fixture%u.bin":"E:\\UDATA\\534f5445\\fixture%u.bin",i);DeleteFileA(p);}
+    for(unsigned i=0;i<2;i++){char p[96];snprintf(p,sizeof(p),xb_hardware_test?"D:\\fixture%u.bin":XB_SAVE_DIR "\\fixture%u.bin",i);DeleteFileA(p);}
     verify(open_journal(&test,"fixture"));
     for(unsigned i=0;i<512;i++)verify(test.image.bytes[i]==255);
     uint8_t first[512],second[512];for(unsigned i=0;i<512;i++){first[i]=(i*37)^0xa5;second[i]=first[i]^255;}

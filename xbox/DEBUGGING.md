@@ -50,7 +50,7 @@ if ((Get-FileHash "$run/default.xbe").Hash -ne (Get-FileHash "$run/readback.xbe"
 if ($LASTEXITCODE) { throw 'Title launch failed' }
 ```
 
-4. Repeat `xbeinfo running`. XDK copy and launch commands use the `xE:` prefix; XBDM reports `e:\games\...`. Match the running path and PE timestamp before reading symbols. The readback hash identifies the file on disk; the title query identifies what actually booted. Run one target at a time, including Xemu. Restore the test directory's previous configuration and saves after the run.
+4. Repeat `xbeinfo running`. XDK copy and launch commands use the `xE:` prefix; XBDM reports `e:\games\...`. Match the running path and XBE timestamp before reading symbols. The readback hash identifies the file on disk; the title query identifies what actually booted. Run one target at a time, including Xemu. Restore the test directory's previous configuration and saves after the run.
 
 ## Read live state with the matching map
 
@@ -60,7 +60,7 @@ In this populated checkout, the following read-only helper checks the running pa
 python -B build/xbox/retail-test/fps-1122/mode.py 'e:\games\sote-fps\debug-candidate.xbe'
 ```
 
-That helper is a local build artifact. For a fresh checkout, its method is simple: read the PE header offset at file offset `0x3C` in the matching `main.exe`, then the little-endian timestamp at PE header offset + 8. Compare it with `xbeinfo running`. Look up the absolute address beside `_sote_input_status` in the matching linker map. Send `getmem addr=0x<address> length=4` over the same XBDM connection as above, terminated with CRLF. After the `202` reply, concatenate the hex data lines through the terminating dot, decode the bytes and read one little-endian unsigned word. Sample again a second later. The first word is the input poll number. Use the field declarations in `xbox/src/` when decoding additional words.
+That helper is a local build artifact. For a fresh checkout, its method is simple: read the four-byte little-endian XBE timestamp at file offset `0x114` in the deployed XBE. Compare it with `xbeinfo running`. The PE timestamp in the linked main.exe can differ by a second. Look up the absolute address beside `_sote_input_status` in the matching linker map. Send `getmem addr=0x<address> length=4` over the same XBDM connection as above, terminated with CRLF. After the `202` reply, concatenate the hex data lines through the terminating dot, decode the bytes and read one little-endian unsigned word. Sample again a second later. The first word is the input poll number. Use the field declarations in `xbox/src/` when decoding additional words.
 
 **Guest addresses require one more step.** For a guest KSEG0 word, resolve `_rdram` in the map and read the four-byte pointer stored there. Add the guest offset to that pointer. For example, the blaster probe reads the word at `base + 0x13CE0C` and shifts right 16 to recover the story event at guest address `0x8013CE0E` in the word-swizzled memory. This is why treating an N64 address as a native Xbox address gives misleading results. The worked probe is in `.local/xbox-playtest/blaster/state.py`. Verify title identity separately before using it.
 

@@ -46,4 +46,5 @@ nxdk-link /opt:ref /map:build/xbox/sote.map /include:_automount_d_drive \
     "$NXDK_DIR/lib/libnxdk_hal.lib" "$NXDK_DIR/lib/libwinapi.lib" \
     "$NXDK_DIR/lib/libpdclib.lib" "$NXDK_DIR/lib/libxboxrt.lib" \
     "$NXDK_DIR/lib/xboxkrnl/libxboxkrnl.lib"
-"$NXDK_DIR/tools/cxbe/cxbe" -OUT:build/xbox/disc/default.xbe -TITLE:SotE-Xbox-Development build/xbox/main.exe
+"$NXDK_DIR/tools/cxbe/cxbe" -OUT:build/xbox/disc/default.xbe "-TITLE:Star Wars: Shadows of the Empire" build/xbox/main.exe
+python xbox/tools/insert_dashboard_assets.py --xbe "build/xbox/disc/default.xbe" --title-info xbox/assets/TitleInfo.txt --title-image xbox/assets/TitleImage.xbx --save-image xbox/assets/SaveImage.xbx

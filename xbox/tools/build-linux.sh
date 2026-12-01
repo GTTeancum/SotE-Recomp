@@ -78,5 +78,6 @@ link_libraries=()
 for library in "${libraries[@]}"; do link_libraries+=("$NXDK_DIR/lib/$library"); done
 nxdk-link /opt:ref "/map:$out/sote.map" /include:_automount_d_drive "/out:$out/main.exe" "${objects[@]}" "${link_libraries[@]}"
 mkdir -p "$out/disc"
-"$NXDK_DIR/tools/cxbe/cxbe" "-OUT:$out/disc/default.xbe" -TITLE:SotE-Xbox-Development "$out/main.exe"
+"$NXDK_DIR/tools/cxbe/cxbe" "-OUT:$out/disc/default.xbe" "-TITLE:Star Wars: Shadows of the Empire" "$out/main.exe"
+"$PYTHON" xbox/tools/insert_dashboard_assets.py --xbe "$out/disc/default.xbe" --title-info xbox/assets/TitleInfo.txt --title-image xbox/assets/TitleImage.xbx --save-image xbox/assets/SaveImage.xbx
 echo "Built $root/$out/disc/default.xbe (not runtime-tested)"

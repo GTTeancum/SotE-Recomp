@@ -228,7 +228,7 @@ assert rom_hash in {
 }, 'Not a supported USA Rev 1.2 ROM'
 rom_crc=zlib.crc32(rom.read_bytes())
 image_crc=zlib.crc32(image.read_bytes())
-(OUT/'rom_identity.h').write_text(f'#define SOTE_ROM_CRC 0x{rom_crc:08X}u\n#define SOTE_IMAGE_CRC 0x{image_crc:08X}u\n')
+(OUT/'rom_identity.h').write_text(f'#define SOTE_IMAGE_CRC 0x{image_crc:08X}u\n')
 (OUT/'source-manifest.json').write_text(json.dumps(dict(
     functions=sorted(selected),rom_crc=f'{rom_crc:08X}',image_crc=f'{image_crc:08X}',
     source_sha256=hashlib.sha256((OUT/'retail.c').read_bytes()).hexdigest()),indent=2))
