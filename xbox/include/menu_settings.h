@@ -4,6 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+int xb_flight_stick_y(unsigned event,int y);
 int xb_pc_control_count(void);
 const char* xb_pc_control_label(int row);
 const char* xb_pc_control_value(int row);

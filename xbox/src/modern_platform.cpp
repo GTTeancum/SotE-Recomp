@@ -23,10 +23,11 @@ struct LegacyRecord { unsigned magic, generation; int values[12]; unsigned check
 struct Version2 { unsigned magic, generation; int values[12]; unsigned reserved, checksum; };
 struct Version3 { unsigned magic, generation; int values[12]; int extras[12]; uint16_t bindings[5][48]; unsigned checksum; };
 struct Version4 { unsigned magic, generation; int values[12]; int extras[12]; uint16_t bindings[5][48]; unsigned pc_movies, checksum; };
-struct Record { unsigned magic, generation; int values[12]; int extras[12]; uint16_t bindings[5][48]; unsigned pc_movies, hd_textures, checksum; };
-static_assert(sizeof(Version4)==592 && sizeof(Record)==596, "Settings wire layout changed");
+struct Version5 { unsigned magic, generation; int values[12]; int extras[12]; uint16_t bindings[5][48]; unsigned pc_movies, hd_textures, checksum; };
+struct Record { unsigned magic, generation; int values[12]; int extras[12]; uint16_t bindings[5][48]; unsigned pc_movies, hd_textures, invert_flight, checksum; };
+static_assert(sizeof(Version4)==592 && sizeof(Version5)==596 && sizeof(Record)==600, "Settings wire layout changed");
 unsigned hd_preference=1; // fresh/legacy journals default ON when a pack is installed
-unsigned pc_movies_preference;
+unsigned pc_movies_preference, invert_flight;
 uint16_t binding_overrides[5][48];
 unsigned generation; int active=-1;
 const char* paths[]={"E:\\UDATA\\534f5445\\controls0.bin","E:\\UDATA\\534f5445\\controls1.bin"};
@@ -49,20 +50,24 @@ bool read_record(int slot,Record& r) {
     if(size==sizeof(LegacyRecord)&&r.magic==0x53435431) {
         LegacyRecord old{};std::memcpy(&old,&r,sizeof(old));
         if(old.checksum!=hash_bytes(&old,sizeof(old)-4))return false;
-        std::memcpy(r.extras,extra_defaults,sizeof(extra_defaults));std::memset(r.bindings,0xff,sizeof(r.bindings));r.pc_movies=0;r.hd_textures=1;r.magic=0x53435435;r.checksum=hash(r);
+        std::memcpy(r.extras,extra_defaults,sizeof(extra_defaults));std::memset(r.bindings,0xff,sizeof(r.bindings));r.pc_movies=0;r.hd_textures=1;r.invert_flight=0;r.magic=0x53435436;r.checksum=hash(r);
     } else if(size==sizeof(Version2)&&r.magic==0x53435432) {
         Version2 old{};std::memcpy(&old,&r,sizeof(old));
         if(old.reserved>1||old.checksum!=hash_bytes(&old,sizeof(old)-4))return false;
-        std::memcpy(r.extras,extra_defaults,sizeof(extra_defaults));std::memset(r.bindings,0xff,sizeof(r.bindings));r.pc_movies=0;r.hd_textures=1;r.magic=0x53435435;r.checksum=hash(r);
+        std::memcpy(r.extras,extra_defaults,sizeof(extra_defaults));std::memset(r.bindings,0xff,sizeof(r.bindings));r.pc_movies=0;r.hd_textures=1;r.invert_flight=0;r.magic=0x53435436;r.checksum=hash(r);
     } else if(size==sizeof(Version3)&&r.magic==0x53435433) {
         Version3 old{};std::memcpy(&old,&r,sizeof(old));
         if(old.checksum!=hash_bytes(&old,sizeof(old)-4))return false;
-        r.pc_movies=0;r.hd_textures=1;r.magic=0x53435435;r.checksum=hash(r);
+        r.pc_movies=0;r.hd_textures=1;r.invert_flight=0;r.magic=0x53435436;r.checksum=hash(r);
     } else if(size==sizeof(Version4)&&r.magic==0x53435434) {
         Version4 old{};std::memcpy(&old,&r,sizeof(old));
         if(old.pc_movies>1||old.checksum!=hash_bytes(&old,sizeof(old)-4))return false;
-        r.hd_textures=1;r.magic=0x53435435;r.checksum=hash(r);
-    } else if(size!=sizeof(r)||r.magic!=0x53435435||r.pc_movies>1||r.hd_textures>1||r.checksum!=hash(r))return false;
+        r.hd_textures=1;r.invert_flight=0;r.magic=0x53435436;r.checksum=hash(r);
+    } else if(size==sizeof(Version5)&&r.magic==0x53435435) {
+        Version5 old{};std::memcpy(&old,&r,sizeof(old));
+        if(old.pc_movies>1||old.hd_textures>1||old.checksum!=hash_bytes(&old,sizeof(old)-4))return false;
+        r.invert_flight=0;r.magic=0x53435436;r.checksum=hash(r);
+    } else if(size!=sizeof(r)||r.magic!=0x53435436||r.invert_flight>1||r.pc_movies>1||r.hd_textures>1||r.checksum!=hash(r))return false;
     for(int i=0;i<12;i++)if(r.values[i]<low[i]||r.values[i]>high[i]||
         r.extras[i]<extra_low[i]||r.extras[i]>extra_high[i])return false;
     for(auto& group:r.bindings)for(unsigned mask:group)if(mask!=0xffff && (mask&~0xff7fU))return false;
@@ -88,7 +93,7 @@ void initialize() {
         CreateDirectoryA("E:\\UDATA",nullptr);CreateDirectoryA("E:\\UDATA\\534f5445",nullptr);
     }
     Record a{},b{};bool av=read_record(0,a),bv=read_record(1,b);
-    if(av||bv){active=bv&&(!av||(int)(b.generation-a.generation)>0)?1:0;const Record& r=active?b:a;generation=r.generation;std::memcpy(values,r.values,sizeof(values));std::memcpy(extras,r.extras,sizeof(extras));std::memcpy(binding_overrides,r.bindings,sizeof(binding_overrides));pc_movies_preference=r.pc_movies;hd_preference=r.hd_textures;}
+    if(av||bv){active=bv&&(!av||(int)(b.generation-a.generation)>0)?1:0;const Record& r=active?b:a;generation=r.generation;std::memcpy(values,r.values,sizeof(values));std::memcpy(extras,r.extras,sizeof(extras));std::memcpy(binding_overrides,r.bindings,sizeof(binding_overrides));pc_movies_preference=r.pc_movies;hd_preference=r.hd_textures;invert_flight=r.invert_flight;}
     sote_hd_setting[0]=hd_preference;sote_hd_setting[1]=generation;apply();
 }
 }
@@ -113,15 +118,15 @@ extern "C" int xb_pc_movies_available(void){initialize();return xb_boss_movies_a
 extern "C" int xb_controls_value(int row) {initialize();return row>=0&&row<12?values[row]:0;}
 extern "C" void xb_controls_change(int row,int direction) {initialize();if(row==12){std::memcpy(values,defaults,sizeof(values));apply();return;}if(row<0||row>=12)return;int v=values[row]+direction*step[row];if(high[row]==1)v=!values[row];if(v<low[row])v=low[row];if(v>high[row])v=high[row];values[row]=v;apply();}
 extern "C" int xb_controls_save() {
-    initialize();Record r{};r.magic=0x53435435;r.pc_movies=pc_movies_preference;r.hd_textures=hd_preference;r.generation=generation+1;std::memcpy(r.values,values,sizeof(values));std::memcpy(r.extras,extras,sizeof(extras));std::memcpy(r.bindings,binding_overrides,sizeof(binding_overrides));r.checksum=hash(r);int slot=active==0?1:0;
+    initialize();Record r{};r.magic=0x53435436;r.invert_flight=invert_flight;r.pc_movies=pc_movies_preference;r.hd_textures=hd_preference;r.generation=generation+1;std::memcpy(r.values,values,sizeof(values));std::memcpy(r.extras,extras,sizeof(extras));std::memcpy(r.bindings,binding_overrides,sizeof(binding_overrides));r.checksum=hash(r);int slot=active==0?1:0;
     HANDLE f=CreateFileA(paths[slot],GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(f==INVALID_HANDLE_VALUE)return 0;
     DWORD n=0;IO_STATUS_BLOCK io;bool ok=WriteFile(f,&r,sizeof(r),&n,nullptr)&&n==sizeof(r);if(ok)ok=NT_SUCCESS(NtFlushBuffersFile(f,&io));if(!CloseHandle(f))ok=false;
     Record check{};if(!ok||!read_record(slot,check)||std::memcmp(&r,&check,sizeof(r)))return 0;active=slot;generation=r.generation;sote_hd_setting[1]=generation;sote_hd_setting[3]++;return 1;
 }
 
 namespace {
-const char* control_labels[]={"On Foot","Speeder Bike","Move Deadzone","Move Sens","Aim Deadzone","Aim Sens","Trigger Deadzone","Trigger Sens","Yaw Speed","Pitch Speed"};
-const char* control_help[]={"Choose Modern aiming or Classic controls on foot.","Modern: RT accelerates, LT brakes; left stick steers.","Ignore small movement-stick input to prevent drift.","Scale movement-stick input.","Ignore small aiming-stick input to prevent drift.","Scale the right-stick activation threshold.","Choose how far a trigger moves before responding.","Scale trigger input after its deadzone.","Set Modern horizontal aiming speed.","Set Modern vertical aiming speed."};
+const char* control_labels[]={"On Foot","Speeder Bike","Move Deadzone","Move Sens","Aim Deadzone","Aim Sens","Trigger Deadzone","Trigger Sens","Yaw Speed","Pitch Speed","Invert Flight Y"};
+const char* control_help[]={"Choose Modern aiming or Classic controls on foot.","Modern: RT accelerates, LT brakes; left stick steers.","Ignore small movement-stick input to prevent drift.","Scale movement-stick input.","Ignore small aiming-stick input to prevent drift.","Scale the right-stick activation threshold.","Choose how far a trigger moves before responding.","Scale trigger input after its deadzone.","Set Modern horizontal aiming speed.","Set Modern vertical aiming speed.","Push the flight stick up to pitch the snowspeeder or Outrider up."};
 const char* cheat_labels[]={"Infinite Health","Infinite Lives","Infinite Ammo","Infinite Missiles","Vehicle Health","Rapid Fire","Fire Rate","Aim Assist","Assist Width"};
 const char* cheat_help[]={"Restore nonlethal damage; lethal damage still allows respawn.","Maintain at least three spare lives.","Keep acquired ammunition from decreasing.","Keep acquired vehicle missiles from decreasing.","Replenish Hoth, train and Outrider health after nonlethal damage.","Pulse held fire in Modern on-foot controls.","Fire pulses per second; weapon cooldowns still apply.","Adjust how strongly Modern aim follows nearby targets.","Adjust the angle in which aim assistance finds targets."};
 int* control_value(int row) {
@@ -139,11 +144,14 @@ sote::cheats::State cheat_state;
 sote::cheats::RapidFireGate rapid_gate;
 float bike_steer,bike_throttle,bike_phase,bike_brake_phase;
 }
-extern "C" int xb_pc_control_count(){return 10;}
-extern "C" const char* xb_pc_control_label(int row){return row>=0&&row<10?control_labels[row]:"";}
-extern "C" const char* xb_pc_control_help(int row){return row>=0&&row<10?control_help[row]:"";}
+extern "C" int xb_flight_stick_y(unsigned event,int y){
+    return invert_flight && (event==3 || event==30) ? -y : y;
+}
+extern "C" int xb_pc_control_count(){return sizeof(control_labels)/sizeof(*control_labels);}
+extern "C" const char* xb_pc_control_label(int row){return row>=0&&row<xb_pc_control_count()?control_labels[row]:"";}
+extern "C" const char* xb_pc_control_help(int row){return row>=0&&row<xb_pc_control_count()?control_help[row]:"";}
 extern "C" const char* xb_pc_control_value(int row){
-    initialize();static char text[10][64];if(row<0||row>=10)return "";
+    initialize();if(row==10)return invert_flight?"ON":"OFF";static char text[10][64];if(row<0||row>=10)return "";
     const int v=*control_value(row);if(row<2)return v?"Modern":"Classic";
     const int lo=row==8?30:row==9?15:(row==3||row==5||row==7)?10:0;
     const int hi=row==8?540:row==9?270:(row==3||row==5||row==7)?300:95;
@@ -153,7 +161,7 @@ extern "C" const char* xb_pc_control_value(int row){
     return text[row];
 }
 extern "C" void xb_pc_control_adjust(int row,int direction){
-    initialize();if(row<0||row>=10||!direction)return;int& v=*control_value(row);
+    initialize();if(row==10 && direction){invert_flight=!invert_flight;return;}if(row<0||row>=10||!direction)return;int& v=*control_value(row);
     if(row<2)v=!v;else {const int lo=row==8?30:row==9?15:(row==3||row==5||row==7)?10:0;
       const int hi=row==8?540:row==9?270:(row==3||row==5||row==7)?300:95;
       const int step=row==8?10:row==9?5:(row==3||row==5||row==7)?5:2;v=std::clamp(v+(direction<0?-step:step),lo,hi);}

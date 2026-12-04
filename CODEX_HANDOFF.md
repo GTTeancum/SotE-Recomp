@@ -32,7 +32,7 @@ git submodule update --init --recursive
 
 The Xbox builder consumes the generated game routines. The project carries N64ModernRuntime, RT64 and Plume edits as patches 0012–0014 under `patches`. The Windows build applies them. On November 24 all three patches reproduced the corresponding dependency worktree contents from the pinned commits, including the new RT64 shader. A populated checkout can therefore show modified submodules after setup.
 
-The last retail test used a CerBIOS debug console at `10.0.0.231:731`. The normal game is at `E:\Games\SotE-QA\default.xbe`. Its read-back SHA-256 was `132B012788FB5564F3A88434F1F7969A63423E26697CDB3F5B396E9279283CEA`. Keep scripted runs in `E:\Games\SotE-FPS` and restore its configs afterward. Use retail hardware, native game captures, and process-local input. Keep temporary files inside this repository. Create branches only with maintainer approval.
+The retail test console uses CerBIOS at `10.0.0.231:731`. The installed XBE is `E:\Games\SotE\default.xbe`. Use that installation for fixtures, then remove their files and relaunch the normal game. Use retail hardware, native game captures, and process-local input. Keep temporary files inside this repository. Create branches only with maintainer approval.
 
 ## What to carry forward locally
 

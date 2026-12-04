@@ -19,6 +19,10 @@ static unsigned gameplay_buttons(uint8_t* rdram,unsigned buttons) {
     if(MEM_H(0,(int32_t)0x8013CE0E)==2 || MEM_W(0,(int32_t)0x800DD2BC)==1 || xb_menu_captures_stick())return buttons;
     return xb_modern_buttons(buttons);
 }
+static int stick_y(uint8_t* rdram,int y) {
+    if(MEM_W(0,(int32_t)0x800DD2BC)==1 || xb_menu_captures_stick())return y;
+    return xb_flight_stick_y(MEM_HU(0,(int32_t)0x8013CE0E),y);
+}
 static SDL_GameController* pad;
 static unsigned channels=4;
 static int initialized;
@@ -118,7 +122,7 @@ void osContGetReadData_recomp(uint8_t* rdram,recomp_context* ctx) {
         publish_sticks(x/80.0f,y/80.0f,input_poll<hold_until?held.right_x:0,input_poll<hold_until?held.right_y:0);
         uint16_t filtered=gameplay_buttons(rdram,xb_dialogue_buttons(rdram,buttons));
         if(MEM_H(0,(int32_t)0x8013CE0E)!=2&&MEM_W(0,(int32_t)0x800DD2BC)!=1&&!xb_menu_captures_stick())filtered=xb_rapid_fire(filtered);xb_menu_input(rdram,&filtered,x,y);buttons=filtered;if(xb_menu_captures_stick())x=y=0;
-        MEM_H(0,(int32_t)out)=buttons;MEM_B(2,(int32_t)out)=x;MEM_B(3,(int32_t)out)=y;
+        MEM_H(0,(int32_t)out)=buttons;MEM_B(2,(int32_t)out)=x;y=stick_y(rdram,y);MEM_B(3,(int32_t)out)=y;
         sote_input_status[1]=buttons;sote_input_status[2]=x;sote_input_status[3]=y;sote_input_status[6]=script_index;
         return;
     }
@@ -163,5 +167,5 @@ void osContGetReadData_recomp(uint8_t* rdram,recomp_context* ctx) {
     if(xb_menu_captures_stick())x=y=0;
     MEM_H(0,(int32_t)out)=buttons;
     MEM_B(2,(int32_t)out)=x>-4096&&x<4096?0:x*80/32768;
-    MEM_B(3,(int32_t)out)=y>-4096&&y<4096?0:-y*80/32768;
+    MEM_B(3,(int32_t)out)=stick_y(rdram,y>-4096&&y<4096?0:-y*80/32768);
 }
