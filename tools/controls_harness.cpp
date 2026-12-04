@@ -499,7 +499,7 @@ void test_flight_mouse_direction(const std::filesystem::path& scratch) {
           "old INI preserves the flight mouse direction");
     const int index = tuning_menu_row_count() - 1;
     TuningMenuRow row{};
-    check(tuning_menu_row(index, row) && std::string(row.value) == "Up to climb",
+    check(tuning_menu_row(index, row) && std::string(row.value) == "ON",
           "flight menu shows the inherited direction");
     adjust_tuning_menu_row(index, -1);
     persist_tuning();
@@ -507,7 +507,7 @@ void test_flight_mouse_direction(const std::filesystem::path& scratch) {
     const auto tuning = modern_controls_tuning();
     check(tuning.on_foot.invert_y && !tuning.flight_mouse_up_to_climb,
           "flight pitch persists independently of on-foot pitch");
-    check(tuning_menu_row(index, row) && std::string(row.value) == "Down to climb",
+    check(tuning_menu_row(index, row) && std::string(row.value) == "OFF",
           "flight menu shows the saved direction");
 }
 

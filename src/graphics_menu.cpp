@@ -1637,7 +1637,7 @@ void decorate_native_snapshot(sote::menu_skin::Snapshot& view) {
                 "Set Modern horizontal aiming speed in degrees per second.",
                 "Set Modern vertical aiming speed in degrees per second.",
                 "Adjust mouse movement sensitivity for Modern aiming.",
-                "Choose which mouse direction pitches the snowspeeder or Outrider up."};
+                "Turn on to pitch the snowspeeder or Outrider up when you move the mouse up."};
             const int index = state.submenu_selection - 3;
             view.option_help = index >= 0 && index < static_cast<int>(std::size(tuning_help)) ? tuning_help[index] :
                 state.submenu_selection == 4 + controls_menu::tuning_menu_row_count() ?

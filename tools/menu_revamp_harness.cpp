@@ -1066,7 +1066,7 @@ int main(int argc, char** argv) {
         press(0x0800);
         press(0x0800);
         sote_capture_native_options(options.bytes.data());
-        check(latest_snapshot().rows[75].text == "Flight Mouse Y", "flight mouse direction has a Controls row");
+        check(latest_snapshot().rows[75].text == "Invert Flight Mouse Y", "flight mouse direction has a Controls row");
         check(latest_snapshot().rows[79].text == "Edit Bindings", "paused Controls exposes bindings directly");
         press(0x8000);
         options.half(0x800dd5e0,6);

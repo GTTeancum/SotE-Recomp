@@ -129,7 +129,7 @@ constexpr TuningRowSpec tuning_rows[] = {
     {"Yaw Speed", TuningField::OnFootYawSpeed, 30.0f, 540.0f, 10.0f},
     {"Pitch Speed", TuningField::OnFootPitchSpeed, 15.0f, 270.0f, 5.0f},
     {"Mouse Aim", TuningField::MouseSensitivity, 0.01f, 1.0f, 0.01f},
-    {"Flight Mouse Y", TuningField::FlightMouseY, 0, 1, 1},
+    {"Invert Flight Mouse Y", TuningField::FlightMouseY, 0, 1, 1},
 };
 
 float get_tuning_field(const ModernControlsTuning& tuning, TuningField field) {
@@ -685,7 +685,7 @@ bool tuning_menu_row(int index, TuningMenuRow& row) {
     std::snprintf(row.label, sizeof(row.label), "%s", spec.label);
     if (spec.field == TuningField::FlightMouseY) {
         row.slider[0] = 0;
-        std::snprintf(row.value, sizeof(row.value), "%s", value ? "Up to climb" : "Down to climb");
+        std::snprintf(row.value, sizeof(row.value), "%s", value ? "ON" : "OFF");
         return true;
     }
     if (spec.maximum >= 10.0f) {
