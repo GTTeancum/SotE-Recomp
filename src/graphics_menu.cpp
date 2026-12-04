@@ -773,14 +773,14 @@ void draw_controls_submenu(uint8_t* rdram) {
     const int apply_selection = 3 + tuning_count;
     set_row(
         rdram,
-        75,
+        77,
         std::string{"~s~c"} + options_return_label(),
         105,
         220,
         label_color(0));
     set_row(
         rdram,
-        76,
+        78,
         "~s~cApply",
         220,
         220,
@@ -1636,9 +1636,10 @@ void decorate_native_snapshot(sote::menu_skin::Snapshot& view) {
                 "Scale trigger input. Higher values reach full input sooner.",
                 "Set Modern horizontal aiming speed in degrees per second.",
                 "Set Modern vertical aiming speed in degrees per second.",
-                "Adjust mouse movement sensitivity for Modern aiming."};
+                "Adjust mouse movement sensitivity for Modern aiming.",
+                "Choose which mouse direction pitches the snowspeeder or Outrider up."};
             const int index = state.submenu_selection - 3;
-            view.option_help = index >= 0 && index < 9 ? tuning_help[index] :
+            view.option_help = index >= 0 && index < static_cast<int>(std::size(tuning_help)) ? tuning_help[index] :
                 state.submenu_selection == 4 + controls_menu::tuning_menu_row_count() ?
                 "Change keyboard, mouse-button and gamepad bindings for every gameplay context." :
                 "Save control schemes and tuning settings.";
@@ -1658,9 +1659,9 @@ void decorate_native_snapshot(sote::menu_skin::Snapshot& view) {
             put(text_row, row.label, 52, y, selection);
             put(text_row + 1, std::string{row.slider} + " " + row.value, 166, y, selection);
         }
-        put(75, return_label, 105, 220, 0);
-        put(76, "Apply", 220, 220, 3 + tuning_count);
-        put(77, "Edit Bindings", 270, 220, 4 + tuning_count);
+        put(77, return_label, 105, 220, 0);
+        put(78, "Apply", 220, 220, 3 + tuning_count);
+        put(79, "Edit Bindings", 270, 220, 4 + tuning_count);
     } else {
         view.screen = Screen::Graphics;
         constexpr const char* help[] = {"Leave without applying pending graphics changes.",

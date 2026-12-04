@@ -72,7 +72,10 @@ sensitivity control in Options.
 
 Modern Snowspeeder, Turret and Outrider sections use WASD movement and Mouse 1
 fire. Relative mouse motion feeds their native analog aiming/steering input.
-These sections use the On Foot scheme selection and mouse sensitivity.
+These sections use the On Foot scheme selection and mouse sensitivity. In
+Options > Controls, set **Flight Mouse Y** to **Up to climb** and choose
+**Apply** to make moving the mouse up pitch the snowspeeder and Outrider up.
+The default is **Down to climb**.
 Classic retains its PC keyboard defaults.
 
 During focused gameplay the mouse is confined to the game client area. Opening

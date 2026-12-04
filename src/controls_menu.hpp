@@ -45,6 +45,7 @@ struct BikeTuning {
 
 struct ModernControlsTuning {
     sote::modern_controls::Tuning on_foot{};
+    bool flight_mouse_up_to_climb = false;
     // Left stick deadzone before any movement/steering is emitted.
     float movement_deadzone = 8000.0f / 32768.0f;
     // Left stick scalar after deadzone normalization.

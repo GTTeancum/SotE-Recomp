@@ -1581,18 +1581,20 @@ bool get_input(int port, uint16_t* buttons, float* x, float* y) {
             }
         }
     }
-    const bool native_mouse_aim =
+    const bool flight_mouse =
         control_bindings::context_active(control_bindings::Context::Snowspeeder) ||
-        control_bindings::context_active(control_bindings::Context::Turret) ||
         control_bindings::context_active(control_bindings::Context::Outrider);
+    const bool native_mouse_aim = flight_mouse ||
+        control_bindings::context_active(control_bindings::Context::Turret);
     if (native_mouse_aim && !sote::menu_skin::latest()) {
         static auto previous_mouse_poll = std::chrono::steady_clock::now();
         const auto now = std::chrono::steady_clock::now();
         const double seconds = std::chrono::duration<double>(now - previous_mouse_poll).count();
         previous_mouse_poll = now;
-        const auto tuning = sote::controls_menu::modern_controls_tuning().on_foot;
+        const auto tuning = sote::controls_menu::modern_controls_tuning();
         const auto mouse = sote::modern_controls::consume_mouse_stick(
-            tuning.mouse_sensitivity, tuning.invert_y, seconds);
+            tuning.on_foot.mouse_sensitivity,
+            flight_mouse ? tuning.flight_mouse_up_to_climb : tuning.on_foot.invert_y, seconds);
         *x = std::clamp(*x + mouse.x * n64_stick_scale, -n64_stick_scale, n64_stick_scale);
         *y = std::clamp(*y + mouse.y * n64_stick_scale, -n64_stick_scale, n64_stick_scale);
     }

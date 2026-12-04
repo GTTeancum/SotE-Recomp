@@ -489,6 +489,28 @@ void test_legacy_bike_ini_migration(const std::filesystem::path& scratch) {
           "migration: legacy fire button is preserved");
 }
 
+void test_flight_mouse_direction(const std::filesystem::path& scratch) {
+    using namespace sote::controls_menu;
+    const auto directory = scratch / "flight_mouse";
+    std::filesystem::create_directories(directory);
+    write_file(directory / "CONTROLS_MODERN.INI", "on_foot_invert_y = 1\n");
+    initialize(directory);
+    check(modern_controls_tuning().flight_mouse_up_to_climb,
+          "old INI preserves the flight mouse direction");
+    const int index = tuning_menu_row_count() - 1;
+    TuningMenuRow row{};
+    check(tuning_menu_row(index, row) && std::string(row.value) == "Up to climb",
+          "flight menu shows the inherited direction");
+    adjust_tuning_menu_row(index, -1);
+    persist_tuning();
+    initialize(directory);
+    const auto tuning = modern_controls_tuning();
+    check(tuning.on_foot.invert_y && !tuning.flight_mouse_up_to_climb,
+          "flight pitch persists independently of on-foot pitch");
+    check(tuning_menu_row(index, row) && std::string(row.value) == "Down to climb",
+          "flight menu shows the saved direction");
+}
+
 void test_scheme_cycle_and_persistence(
     const std::filesystem::path& scratch) {
     const std::filesystem::path directory = scratch / "scheme";
@@ -584,6 +606,7 @@ int main() {
     test_ini_parsing(scratch);
     test_ini_hot_reload(scratch);
     test_legacy_bike_ini_migration(scratch);
+    test_flight_mouse_direction(scratch);
     test_scheme_cycle_and_persistence(scratch);
     test_modern_gating(scratch);
 

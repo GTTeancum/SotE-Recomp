@@ -108,6 +108,7 @@ enum class TuningField : int {
     OnFootYawSpeed,
     OnFootPitchSpeed,
     MouseSensitivity,
+    FlightMouseY,
 };
 
 struct TuningRowSpec {
@@ -128,6 +129,7 @@ constexpr TuningRowSpec tuning_rows[] = {
     {"Yaw Speed", TuningField::OnFootYawSpeed, 30.0f, 540.0f, 10.0f},
     {"Pitch Speed", TuningField::OnFootPitchSpeed, 15.0f, 270.0f, 5.0f},
     {"Mouse Aim", TuningField::MouseSensitivity, 0.01f, 1.0f, 0.01f},
+    {"Flight Mouse Y", TuningField::FlightMouseY, 0, 1, 1},
 };
 
 float get_tuning_field(const ModernControlsTuning& tuning, TuningField field) {
@@ -150,6 +152,8 @@ float get_tuning_field(const ModernControlsTuning& tuning, TuningField field) {
             return tuning.on_foot.pitch_speed;
         case TuningField::MouseSensitivity:
             return tuning.on_foot.mouse_sensitivity;
+        case TuningField::FlightMouseY:
+            return tuning.flight_mouse_up_to_climb;
     }
     return 0.0f;
 }
@@ -185,6 +189,9 @@ void set_tuning_field(
             break;
         case TuningField::MouseSensitivity:
             tuning.on_foot.mouse_sensitivity = value;
+            break;
+        case TuningField::FlightMouseY:
+            tuning.flight_mouse_up_to_climb = value != 0;
             break;
     }
 }
@@ -306,6 +313,7 @@ void load_tuning_file_into_locked(
     if (!input.is_open()) {
         return;
     }
+    bool has_flight_mouse_y = false;
     std::string line;
     while (std::getline(input, line)) {
         const size_t comment = line.find_first_of("#;");
@@ -321,8 +329,15 @@ void load_tuning_file_into_locked(
         if (value.empty()) {
             continue;
         }
-        apply_tuning_value(tuning, key, value);
+        if (key == "flight_mouse_up_to_climb") {
+            tuning.flight_mouse_up_to_climb = parse_bool(value);
+            has_flight_mouse_y = true;
+        } else {
+            apply_tuning_value(tuning, key, value);
+        }
     }
+    // Older installations used the on-foot inversion for flight mouse input.
+    if (!has_flight_mouse_y) tuning.flight_mouse_up_to_climb = tuning.on_foot.invert_y;
 }
 
 void load_tuning_ini_locked() {
@@ -361,6 +376,7 @@ void write_default_tuning_ini_locked() {
         "on_foot_pitch_speed = " << d.on_foot.pitch_speed << "\n"
         "; Mouse movement uses raw relative counts; sensitivity is degrees/count.\n"
         "on_foot_mouse_sensitivity = " << d.on_foot.mouse_sensitivity << "\n"
+        "flight_mouse_up_to_climb = " << d.flight_mouse_up_to_climb << "\n"
         "on_foot_invert_y = " << (d.on_foot.invert_y ? 1 : 0) << "\n"
         "; Blaster convergence onto the camera center ray. Range is in game units.\n"
         "on_foot_convergence = " << (d.on_foot.convergence ? 1 : 0) << "\n"
@@ -667,6 +683,11 @@ bool tuning_menu_row(int index, TuningMenuRow& row) {
     const TuningRowSpec& spec = tuning_rows[index];
     const float value = get_tuning_field(state.tuning, spec.field);
     std::snprintf(row.label, sizeof(row.label), "%s", spec.label);
+    if (spec.field == TuningField::FlightMouseY) {
+        row.slider[0] = 0;
+        std::snprintf(row.value, sizeof(row.value), "%s", value ? "Up to climb" : "Down to climb");
+        return true;
+    }
     if (spec.maximum >= 10.0f) {
         std::snprintf(row.value, sizeof(row.value), "%.0f", value);
     } else {

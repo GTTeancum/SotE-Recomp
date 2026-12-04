@@ -556,15 +556,17 @@ void controls(Canvas& c, const Snapshot& s) {
 }
 void schemes(Canvas& c, const Snapshot& s) {
     menu_background(c,s);
-    c.heading(s.rows[52].text.find("< Cheats >") != std::string::npos ? "Cheats" : "Controls",
+    const bool cheats = s.rows[52].text.find("< Cheats >") != std::string::npos;
+    c.heading(cheats ? "Cheats" : "Controls",
         "schemes.heading");
     c.text(s.rows[52].text, "schemes.tabs", 480, 84, 18, 0x697388FF, 820, 1);
     c.rect(92, 104, 776, 1, purple);
-    for (int index = 0; index < 11; ++index) {
+    const int footer_row = cheats ? 75 : 77;
+    for (int index = 0; 53 + index * 2 < footer_row; ++index) {
         const int label_row = 53 + index * 2;
         const int value_row = label_row + 1;
         if (s.rows[label_row].text.empty()) break;
-        const int y = 128 + index * 30;
+        const int y = 128 + index * (cheats ? 30 : 26);
         const bool row_selected = selected(s.rows[label_row]) ||
             selected(s.rows[value_row]);
         const bool adjusting = row_selected && s.adjusting;
@@ -592,9 +594,8 @@ void schemes(Canvas& c, const Snapshot& s) {
     c.text(s.adjusting ? "Left/Right or LT/RT: adjust   Enter/A or Esc/B: done" :
         "Left/Right or LT/RT: page   Up/Down: select   Enter/A: adjust or confirm   Esc/B: back",
         "schemes.navigation",480,490,14,0xB1BDE3FF,850,1);
-    const int action_rows[] = {75,76,77};
     for (int i=1;i<3;++i) {
-        const auto& row=s.rows[action_rows[i]];
+        const auto& row=s.rows[footer_row + i];
         if (row.text.empty()) continue;
         const float x = i == 1 ? 335.0f : 625.0f;
         constexpr float y = 449.0f;
@@ -606,7 +607,7 @@ void schemes(Canvas& c, const Snapshot& s) {
         c.text(row.text, "schemes.action." + std::to_string(i), x, y + 3,
             19, selected(row) ? cyan : teal, width - 10, 1);
     }
-    return_footer(c, s.rows[75], "schemes.action.0", selected(s.rows[75]));
+    return_footer(c, s.rows[footer_row], "schemes.action.0", selected(s.rows[footer_row]));
 }
 } // namespace
 

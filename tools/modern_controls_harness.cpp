@@ -153,6 +153,10 @@ int main() {
     const auto vehicle_mouse = consume_mouse_stick(.12f, false, 1.0/60.0);
     check(std::abs(vehicle_mouse.x-.4f)<.0001f && std::abs(vehicle_mouse.y-.2f)<.0001f,
         "vehicle mouse motion becomes native analog steering and pitch");
+    add_mouse_delta(10, -5);
+    const auto climb = consume_mouse_stick(.12f, true, 1.0/60.0);
+    check(climb.x == vehicle_mouse.x && climb.y == -vehicle_mouse.y,
+        "flight pitch inversion reverses vertical mouse input only");
     const auto vehicle_neutral = consume_mouse_stick(.12f, false, 1.0/60.0);
     check(vehicle_neutral.x==0 && vehicle_neutral.y==0,
         "vehicle mouse deltas are consumed once without a lingering turn");
