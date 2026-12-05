@@ -165,7 +165,10 @@ void osContGetReadData_recomp(uint8_t* rdram,recomp_context* ctx) {
     xb_menu_input(rdram,&buttons,x*80/32768,-y*80/32768);
     buttons&=~0x40;
     if(xb_menu_captures_stick())x=y=0;
+    x=x>-4096&&x<4096?0:x*80/32768;
+    y=stick_y(rdram,y>-4096&&y<4096?0:-y*80/32768);
     MEM_H(0,(int32_t)out)=buttons;
-    MEM_B(2,(int32_t)out)=x>-4096&&x<4096?0:x*80/32768;
-    MEM_B(3,(int32_t)out)=stick_y(rdram,y>-4096&&y<4096?0:-y*80/32768);
+    MEM_B(2,(int32_t)out)=x;
+    MEM_B(3,(int32_t)out)=y;
+    sote_input_status[1]=buttons;sote_input_status[2]=x;sote_input_status[3]=y;
 }

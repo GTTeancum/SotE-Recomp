@@ -7,12 +7,21 @@ static unsigned comm_serial,last_poll,last_state,last_input;
 static unsigned was_a,consume_a,advance;
 unsigned xb_dialogue_buttons(uint8_t* rdram,unsigned buttons) {
     unsigned a=buttons&0x8000;
+    int story=MEM_H(0,(int32_t)0x8013CE0E);
+    if(!a)consume_a=0;
+    if(story==0) {
+        /* Start skips the retail boot intro. Consume A through release so
+           the same press cannot also confirm Start Game at the title. */
+        unsigned start=a&&!was_a?0x1000u:0;
+        if(a)consume_a=1;
+        was_a=a;
+        return (buttons&~0x8000u)|start;
+    }
     int state=MEM_H(0,(int32_t)0x800DD2D0);
     unsigned word=MEM_W(0,(int32_t)0x800D07FC);
     int visible=MEM_W(0,(int32_t)0x800D07F0)!=-1 && (int32_t)word>0;
-    int dialogue=MEM_H(0,(int32_t)0x8013CE0E)!=2 && MEM_W(0,(int32_t)0x800DD2BC)!=1 &&
+    int dialogue=story!=2 && MEM_W(0,(int32_t)0x800DD2BC)!=1 &&
         (state==1 || ((state==0 || state==10) && visible));
-    if(!a)consume_a=0;
     if(a && !was_a && dialogue){consume_a=1;advance=1;}
     was_a=a;
     return consume_a?(buttons&~0x8000u):buttons;

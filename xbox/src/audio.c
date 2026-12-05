@@ -29,14 +29,16 @@ volatile struct {uint32_t frequency,submissions,completed,callbacks,bytes,nonzer
 /* Track silence inserted by SDL's source callback separately from AC97 halts.
  * Counts are stereo sample frames at the guest rate, before SDL resampling. */
 volatile struct {
-    uint32_t requested_frames, missing_frames, gaps, longest_gap, rejected_buffers;
+    uint32_t requested_frames, missing_frames, gaps, longest_gap, rejected_buffers, priming_frames;
 } sote_audio_supply;
 static unsigned current_gap;
 /* SDL may ask for several blocks back-to-back after a scheduler delay.
  * Complete guest AI transfers when copied into the host's playback buffer.
  * This lets the game produce the next transfer ahead of those bursts. */
-static Uint8 playback_ahead[4096]; /* 1024 stereo frames at the guest rate */
+static Uint8 playback_ahead[8192]; /* 2048 stereo frames at the guest rate */
 static unsigned ahead_bytes;
+static unsigned prime_wait_bytes;
+static int priming;
 static unsigned drain_ai(Uint8* output,int length) {
     int requested=length;
     while(length>0 && count) {
@@ -58,6 +60,18 @@ static void consume(void* unused,Uint8* output,int length) {
     int requested=length;
     sote_audio_supply.requested_frames+=(unsigned)length/4;
     sote_audio_status.callbacks++;
+    if(priming) {
+        /* Build an actual lead over the guest producer before playback.
+           Bound the wait after the first samples so short sounds still play. */
+        ahead_bytes+=drain_ai(playback_ahead+ahead_bytes,sizeof(playback_ahead)-ahead_bytes);
+        if(ahead_bytes<sizeof(playback_ahead) && prime_wait_bytes<sizeof(playback_ahead)) {
+            if(ahead_bytes)prime_wait_bytes+=(unsigned)length;
+            sote_audio_supply.priming_frames+=(unsigned)length/4;
+            memset(output,0,length);
+            return;
+        }
+        priming=0;
+    }
     unsigned from_ahead=ahead_bytes<(unsigned)length?ahead_bytes:(unsigned)length;
     if(from_ahead){
         memcpy(output,playback_ahead,from_ahead);
@@ -75,6 +89,12 @@ static void consume(void* unused,Uint8* output,int length) {
         current_gap+=(unsigned)length/4;
         sote_audio_supply.missing_frames+=(unsigned)length/4;
         if(current_gap>sote_audio_supply.longest_gap)sote_audio_supply.longest_gap=current_gap;
+        /* A load can exhaust the lead entirely. After a sustained gap, refill
+           once before resuming so the first new buffers can play continuously. */
+        if(current_gap>=1024) {
+            priming=1;
+            prime_wait_bytes=0;
+        }
     }
 }
 void osAiSetFrequency_recomp(uint8_t* rdram,recomp_context* ctx) {
@@ -90,7 +110,8 @@ void osAiSetFrequency_recomp(uint8_t* rdram,recomp_context* ctx) {
     SDL_AudioSpec desired={0},obtained={0};
     desired.freq=frequency;desired.format=AUDIO_S16LSB;desired.channels=2;
     desired.samples=512;desired.callback=consume;
-    head=count=current_gap=ahead_bytes=0;
+    head=count=current_gap=ahead_bytes=prime_wait_bytes=0;
+    priming=1;
     /* No allowed format changes: SDL converts to the Xbox's 48 kHz AC97. */
     device=SDL_OpenAudioDevice(NULL,0,&desired,&obtained,0);
     if(!device)xb_unsupported(0xE3000002);

@@ -42,14 +42,33 @@ static int load_font(const uint8_t *r){
 static void pixel(int x,int y,Color c,unsigned coverage){
     if(x<0||x>=canvas_width||y<0||y>=band_height)return;
     unsigned a=(c&255)*coverage/255;if(!a)return;
-    uint32_t old=pixels[y*canvas_width+x];unsigned oa=old>>24,na=a+(oa*(255-a)+127)/255;
+    uint32_t* dst=&pixels[y*canvas_width+x];
+    uint32_t old=*dst;
+    unsigned oa=old>>24;
+    if(a==255 || !oa) {
+        *dst=(a<<24)|(c>>8);
+        return;
+    }
+    /* Opaque menu backgrounds stay opaque. A fixed divisor avoids three
+       variable divisions per pixel in profile fills and antialiased labels. */
+    if(oa==255) {
+        uint32_t v=0xff000000u;
+        for(unsigned k=0;k<3;k++) {
+            unsigned channel=(c>>(24-k*8))&255,previous=(old>>(16-k*8))&255;
+            unsigned out=(channel*a+previous*(255-a)+127)/255;
+            v|=out<<(16-k*8);
+        }
+        *dst=v;
+        return;
+    }
+    unsigned na=a+(oa*(255-a)+127)/255;
     uint32_t v=na<<24;
     for(unsigned k=0;k<3;k++){
         unsigned channel=(c>>(24-k*8))&255,previous=(old>>(16-k*8))&255;
         unsigned out=(channel*a+previous*oa*(255-a)/255+na/2)/na;
         v|=out<<(16-k*8);
     }
-    pixels[y*canvas_width+x]=v;
+    *dst=v;
 }
 static void rect(float x,float y,float w,float h,Color c){
     int x0=imax(0,iround(offset_x+x*scale)),y0=imax(0,iround(offset_y+y*scale_y));

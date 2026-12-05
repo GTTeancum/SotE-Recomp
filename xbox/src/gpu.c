@@ -924,7 +924,10 @@ void xb_gpu_canvas(const uint32_t* image,unsigned w,unsigned h,uint32_t backgrou
     xb_gpu_flush();
     ensure_linear_upload();
     linear_range(pixels,w*h,1);
-    memcpy(pixels,image,w*h*4);__asm__ volatile("sfence" ::: "memory");
+    /* Upload whole ARGB words into the write-combined texture pool. */
+    uint32_t* dst=pixels;
+    unsigned words=w*h;
+    __asm__ volatile("cld; rep movsl; sfence" : "+S"(image),"+D"(dst),"+c"(words)::"cc","memory");
     canvas_owns_rect_slots=1;
     width=w;height=h;pitch=w;cached_generation=~0u;
     const float left=xb_aspect_ui_x(0,xb_wide_projection),right=xb_aspect_ui_x(320,xb_wide_projection);

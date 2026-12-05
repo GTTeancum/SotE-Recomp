@@ -12,10 +12,12 @@ Maintainer completed a full playthrough with no noticeable issues.
 
 ## XBOX
 
-- [ ] Maintainer to spot-play the final rebuilt version on retail Xbox.
+- [ ] Verify continuous audio on retail Xbox through the title, save selection, level selection, and gameplay before asking the maintainer to playtest.
 
 - [x] All ten HD level-select previews use the V1 artwork. Verified all 120 tile draws on the retail Xbox at 720p.
-- [ ] Listen for the intermittent electronic stutter during Battle of Hoth on retail hardware. The same steering and firing run measured 18 gaps before the Xbox audio change and zero afterward.
+- [ ] Verify the retail Xbox's analog audio by listening. On December 4 the buffered build logged zero PCM supply gaps during a 17.8-second save-picker window and a 15.1-second Echo Base window. The old build logged 20 and two gaps in comparable windows. Both reported zero DMA halts in those windows.
+- [x] Confirm A skips the Xbox startup sequence to the title. A held across the transition leaves the title awaiting a fresh confirmation.
+- [x] Shorten the retail save-to-level transition. The estimated time from A to level-picker mode fell from 3.4 seconds to 1.0 second. The save-picker framebuffer matched the baseline pixel for pixel, and the level preview rendered correctly.
 - [x] Verified crisp stock N64 text at 720p. The captured Cheats label, value, help, navigation, and return text match the original glyph pixels at 1x or 2x.
 
 - [ ] Confirm Modern vertical look with a physical controller. The retail Xbox passed scripted up/down inputs in Echo Base with Invert Y off and on.
