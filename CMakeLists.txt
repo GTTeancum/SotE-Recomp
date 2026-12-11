@@ -203,6 +203,10 @@ add_executable(texture_slots_harness tools/texture_slots_harness.cpp)
 target_include_directories(texture_slots_harness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${RT64_DIR}/src/contrib")
 add_test(NAME texture_slots_harness COMMAND texture_slots_harness "${CMAKE_BINARY_DIR}/texture_slots_test")
 
+# Checks Rice names against local RT64 texture dumps; needs dump data, so no add_test.
+add_executable(texture_rice_harness tools/texture_rice_harness.cpp)
+target_include_directories(texture_rice_harness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${RT64_DIR}/src/contrib")
+
 add_library(sandec SHARED third_party/sandec/sandec.c)
 set_target_properties(sandec PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 target_include_directories(sandec PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/sandec")

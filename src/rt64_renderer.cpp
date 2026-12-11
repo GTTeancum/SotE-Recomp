@@ -4,6 +4,9 @@
 #include "graphics_menu.hpp"
 #include "menu_renderer.hpp"
 #include "san_movies.hpp"
+#include <mutex>
+#include <set>
+#include "texture_rice.hpp"
 #include "texture_slots.hpp"
 
 #include <algorithm>
@@ -665,18 +668,69 @@ private:
                     std::fprintf(stderr, "[sote][textures] ignored slot manifest: %s\n", error.what());
                 }
             }
-            if (!slots->empty()) {
-                app->state->textureManager.sourceReplacement = [slots](uint32_t context,
+            auto rice = std::make_shared<sote::texture_rice::Manifest>();
+            for (const auto& directory : replacement_directories) {
+                try {
+                    if (std::filesystem::is_directory(directory.dirOrZipPath))
+                        sote::texture_rice::load(directory.dirOrZipPath, *rice);
+                } catch (const std::exception& error) {
+                    std::fprintf(stderr, "[sote][textures] ignored Rice manifest: %s\n", error.what());
+                }
+            }
+            if (!slots->empty() || !rice->keys.empty()) {
+                const uint8_t* rdram = app->state->RDRAM;
+                const bool trace_rice = std::getenv("SOTE_TRACE_RICE") != nullptr;
+                app->state->textureManager.sourceReplacement = [slots, rice, rdram, trace_rice](uint32_t context,
                     const RT64::LoadOperation& op, const RT64::LoadTile& tile,
-                    uint16_t width, uint16_t height, uint32_t tlut, uint32_t paletteAddress) -> uint64_t {
+                    uint16_t width, uint16_t height, uint32_t tlut,
+                    const RT64::LoadOperation& paletteOp, uint64_t contentHash) -> uint64_t {
+                    const uint32_t paletteAddress = tlut ? paletteOp.texture.address : 0;
                     const sote::texture_slots::Key key{context, op.texture.address, width, height,
                         tile.fmt, tile.siz, tile.line, tile.tmem, tile.palette, tlut,
                         op.texture.width, op.tile.uls, op.tile.ult, op.texture.fmt, op.texture.siz,
                         static_cast<uint32_t>(op.type), paletteAddress};
                     const auto found = slots->find(key);
-                    return found == slots->end() ? 0 : found->second;
+                    if (found != slots->end()) return found->second;
+                    if (rice->keys.empty() || rice->bound.count(contentHash) ||
+                        op.type == RT64::LoadOperation::Type::TLUT) return 0;
+                    sote::texture_rice::LoadInfo load;
+                    load.block = op.type == RT64::LoadOperation::Type::Block;
+                    load.address = op.texture.address;
+                    load.texture_width = op.texture.width;
+                    load.texture_siz = op.texture.siz;
+                    load.uls = op.tile.uls; load.ult = op.tile.ult;
+                    load.lrs = op.tile.lrs; load.lrt = op.tile.lrt;
+                    load.load_siz = op.tile.siz;
+                    load.load_masks = op.tile.masks; load.load_maskt = op.tile.maskt;
+                    sote::texture_rice::DrawInfo draw;
+                    draw.fmt = tile.fmt; draw.siz = tile.siz; draw.line = tile.line;
+                    draw.uls = tile.uls; draw.ult = tile.ult; draw.lrs = tile.lrs; draw.lrt = tile.lrt;
+                    draw.masks = tile.masks; draw.maskt = tile.maskt; draw.cms = tile.cms; draw.cmt = tile.cmt;
+                    sote::texture_rice::PaletteInfo palette;
+                    if (tlut) {
+                        const uint32_t rowBytes = uint32_t(paletteOp.texture.width) << paletteOp.texture.siz >> 1;
+                        palette.address = paletteOp.texture.address +
+                            ((uint32_t(paletteOp.tile.uls) >> 2) << paletteOp.texture.siz >> 1) +
+                            rowBytes * (uint32_t(paletteOp.tile.ult) >> 2);
+                    }
+                    sote::texture_rice::Name name;
+                    if (!sote::texture_rice::compute(rdram, load, draw, tlut != 0, palette, name)) return 0;
+                    const uint64_t found_rice = sote::texture_rice::find(*rice, contentHash, name);
+                    if (found_rice != 0 && trace_rice) {
+                        static std::mutex trace_mutex;
+                        static std::set<uint64_t> traced;
+                        std::lock_guard lock(trace_mutex);
+                        if (traced.insert(contentHash).second) {
+                            std::printf("[sote][textures] Rice %s content=%016llx context=%u\n",
+                                sote::texture_rice::key_text(name.texels, name.fmt, name.siz, name.has_palette, name.palette).c_str(),
+                                static_cast<unsigned long long>(contentHash), context);
+                            std::fflush(stdout);
+                        }
+                    }
+                    return found_rice;
                 };
-                std::printf("[sote][textures] loaded %zu source slot replacements\n", slots->size());
+                std::printf("[sote][textures] loaded %zu source slot replacements, %zu Rice names\n",
+                    slots->size(), rice->keys.size());
             }
         }
 

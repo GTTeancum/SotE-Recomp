@@ -944,7 +944,7 @@ index 3708220..38e0aa6 100644
          std::set<uint64_t> dumpedSet;
 +        // Optional host-defined source identity, independent of texel contents.
 +        std::function<uint32_t()> replacementContext;
-+        std::function<uint64_t(uint32_t, const LoadOperation &, const LoadTile &, uint16_t, uint16_t, uint32_t, uint32_t)> sourceReplacement;
++        std::function<uint64_t(uint32_t, const LoadOperation &, const LoadTile &, uint16_t, uint16_t, uint32_t, const LoadOperation &, uint64_t)> sourceReplacement;
  
          void uploadEmpty(State *state, TextureCache *textureCache, uint64_t creationFrame, uint16_t width, uint16_t height, uint64_t replacementHash);
          uint64_t uploadTMEM(State *state, const LoadTile &loadTile, TextureCache *textureCache, uint64_t creationFrame, uint16_t byteOffset, uint16_t byteCount, uint16_t width, uint16_t height, uint32_t tlut);

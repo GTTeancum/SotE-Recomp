@@ -66,6 +66,9 @@ foreach ($pack in @('SotE_V1_HD','SotE_AI_Upscale')) {
 & "$PSScriptRoot\repair_v1_texture_bindings.ps1" -PackDirectory "$activeTextures\SotE_V1_HD"
 & python "$PSScriptRoot\install_cutscene_texture_bindings.py" "$activeTextures"
 if ($LASTEXITCODE -ne 0) { throw 'Cutscene texture binding installation failed.' }
+# Let the game find V1 art by its Rice name where a predicted hash never occurs.
+& python "$PSScriptRoot\build_rice_bindings.py" "$activeTextures\SotE_V1_HD"
+if ($LASTEXITCODE -ne 0) { throw 'Rice name binding failed.' }
 New-Item -ItemType Directory -Path "$staging\Sdata\UI" -Force | Out-Null
 Copy-Item -LiteralPath "$repoRoot\Sdata\UI\fonts.ini" -Destination "$staging\Sdata\UI"
 foreach ($doc in @('CONTROL_REBINDING.md','PC_VOICES.md','EXTERNAL_MUSIC.md','OPTIONAL_ENHANCEMENTS.md')) {
