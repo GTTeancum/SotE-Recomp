@@ -299,10 +299,6 @@ Scale to Fit, Widescreen, 4x MSAA, and Windowed mode. Renderer options are
 saved in `SotE_Recompiled\rt64.json`; output resolution and display mode are
 saved in `SotE_Recompiled\sote_options.json`. Both files are created
 automatically.
-New desktop installs target 60 FPS with interpolated gameplay. To enable this
-on an existing install, close the game and set `refreshRate` to `"Manual"` and
-`refreshRateTarget` to `60` under `configuration` in `rt64.json`. Compatibility
-Mode uses the original presentation rate.
 Pressing `F11` or `Alt+Enter` also toggles borderless mode and keeps the
 in-game setting synchronized.
 

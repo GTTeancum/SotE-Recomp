@@ -3425,13 +3425,10 @@ extern "C" void sote_follow_descending_floor(uint8_t* rdram, uint32_t player,
 extern "C" void sote_wait_for_game_frame() {
     sote_publish_native_text();
     sote::diagnostics::Phase phase(sote::diagnostics::frame_phase);
-    // Feed RT64 distinct gameplay poses for interpolation. Titles, comic
-    // panels and input polling keep their VI cadence. The game timer measures
-    // elapsed time independently of the number of presented images.
-    const int event = game_rdram ? static_cast<int16_t>(read_guest_half(game_rdram, 0x8013CE0E)) : -1;
-    const bool gameplay = event >= 3 && (event == 5 || level_index_for_event(event) >= 0) &&
-        san_story_skip_destination(event) == INT16_MIN;
-    const int retraces = rt64_set_gameplay_pacing(gameplay) ? 2 : 1;
+    // HLE can finish two complete gameplay iterations within one 60 Hz VI,
+    // which made movement and timers run far too quickly. Conversely, holding
+    // each iteration for two VIs reduced player and jetpack physics to 30 Hz
+    // and felt visibly slow. Allow exactly one gameplay iteration per VI.
     std::unique_lock lock(game_frame_mutex);
     while (sote::san_movies::playback_active() &&
            !san_ending_handoff_active.load(std::memory_order_relaxed) &&
@@ -3442,7 +3439,7 @@ extern "C" void sote_wait_for_game_frame() {
     int current_vi = vi_count.load(std::memory_order_relaxed);
     phase.set(2);
     if (last_game_frame_vi >= 0) {
-        while (vi_count.load(std::memory_order_relaxed) < last_game_frame_vi + retraces) {
+        while (vi_count.load(std::memory_order_relaxed) < last_game_frame_vi + 1) {
             if (ultramodern::is_quitting()) throw ultramodern::thread_terminated{};
             game_frame_cv.wait_for(lock, std::chrono::milliseconds(20));
         }

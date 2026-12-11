@@ -580,7 +580,7 @@ index 3227ab1..1c19594 100644
      }
  
      void PresentQueue::advanceToNextPresent() {
-@@ -115,10 +501,19 @@ namespace RT64 {
+@@ -115,10 +501,13 @@ namespace RT64 {
          }
  
          RenderTarget *colorTarget = nullptr;
@@ -591,29 +591,23 @@ index 3227ab1..1c19594 100644
          bool lockedWorkloadMutex = false;
          InterpolatedFrameCounters &frameCounters = ext.sharedResources->interpolatedFrames[ext.sharedResources->interpolatedFramesIndex];
  
-+        // Display/Manual can resolve to the native rate (e.g. a 120 Hz
-+        // request on a 60 Hz display). A single completed frame needs the
-+        // same ordering and clear protection regardless of the menu setting.
-+        const bool singleFramePresentation =
-+            refreshRate == UserConfiguration::RefreshRate::Original || frameCounters.count <= 1;
-+
          // TODO: There's a possible race condition interactions that can happen while the workload
          // queue is rendering extra frames and the present event is processed while it's generating
          // interpolated frames. When the framebuffer manager or the render target manager maps are
-@@ -139,6 +534,12 @@ namespace RT64 {
+@@ -139,6 +528,12 @@ namespace RT64 {
          // Attempt to find the matching framebuffer for the VI based on the origin address.
          // If that fails, we look at the shared storage.
          if (present.screenVI.visible()) {
 +            // At native refresh, select and read the framebuffer under the same
 +            // lock. It must not be cleared between eligibility checks and use.
-+            if (singleFramePresentation) {
++            if (refreshRate == UserConfiguration::RefreshRate::Original) {
 +                ext.sharedResources->workloadMutex.lock();
 +                lockedWorkloadMutex = true;
 +            }
              Framebuffer *viFb = nullptr;
              if (!viewRDRAM) {
                  viFb = fbManager.find(present.screenVI.fbAddress());
-@@ -155,7 +556,31 @@ namespace RT64 {
+@@ -155,7 +550,31 @@ namespace RT64 {
              }
              
              if ((presentFb != nullptr) && (viFb != nullptr)) {
@@ -646,7 +640,7 @@ index 3227ab1..1c19594 100644
                      Framebuffer *colorFb = fbManager.find(colorAddress);
                      if (colorFb == nullptr) {
                          continue;
-@@ -186,14 +611,52 @@ namespace RT64 {
+@@ -186,14 +605,53 @@ namespace RT64 {
                      }
                  }
  
@@ -658,7 +652,7 @@ index 3227ab1..1c19594 100644
 +                // Keep the newest completed, compatible presentation buffer.
 +                if (!present.debuggerFramebuffer.view &&
 +                    presentationMode == EnhancementConfiguration::Presentation::Mode::SkipBuffering &&
-+                    singleFramePresentation) {
++                    refreshRate == UserConfiguration::RefreshRate::Original) {
 +                    const auto considerCompleted = [&](uint32_t address, const VI &vi) {
 +                        if (!vi.compatibleWith(present.screenVI) || pendingClears.count(address)) return;
 +                        Framebuffer *candidate = fbManager.find(address);
@@ -679,7 +673,8 @@ index 3227ab1..1c19594 100644
 +                    }
 +                }
 +
-+                if (presentFb->interpolationEnabled && !singleFramePresentation) {
++                if (presentFb->interpolationEnabled &&
++                    (refreshRate != UserConfiguration::RefreshRate::Original)) {
                      framesToPresent = frameCounters.count;
                  }
 -                else {
@@ -701,7 +696,7 @@ index 3227ab1..1c19594 100644
                  RenderTargetKey colorTargetKey(presentFb->addressStart, presentFb->width, presentFb->siz, Framebuffer::Type::Color);
                  colorTarget = &targetManager.get(colorTargetKey, true);
                  if (!colorTarget->isEmpty()) {
-@@ -202,6 +665,7 @@ namespace RT64 {
+@@ -202,6 +660,7 @@ namespace RT64 {
                          RenderTargetKey otherColorTargetKey(presentFb->addressStart, presentFb->width, presentFb->siz, presentFb->lastWriteType);
                          RenderTarget &otherColorTarget = targetManager.get(otherColorTargetKey, true);
                          if (!otherColorTarget.isEmpty()) {
@@ -709,7 +704,7 @@ index 3227ab1..1c19594 100644
                              const FixedRect &r = presentFb->lastWriteRect;
                              RenderWorkerExecution workerExecution(ext.presentGraphicsWorker);
                              colorTarget->copyFromTarget(ext.presentGraphicsWorker, &otherColorTarget, r.left(false), r.top(false), r.width(false, true), r.height(false, true), ext.shaderLibrary);
-@@ -218,6 +682,8 @@ namespace RT64 {
+@@ -218,6 +677,8 @@ namespace RT64 {
              }
              else {
                  uint32_t fbAddress = present.screenVI.fbAddress();
@@ -718,7 +713,7 @@ index 3227ab1..1c19594 100644
  
                  // Use a scratch framebuffer to upload the RAM to the render target.
                  hlslpp::uint2 fbSize = present.screenVI.fbSize();
-@@ -226,8 +692,24 @@ namespace RT64 {
+@@ -226,8 +687,24 @@ namespace RT64 {
                  scratchFb.height = fbSize.y;
                  scratchFb.siz = present.screenVI.fbSiz();
  
@@ -745,7 +740,7 @@ index 3227ab1..1c19594 100644
  
                  RenderTargetKey colorTargetKey(fbAddress, scratchFb.width, scratchFb.siz, Framebuffer::Type::Color);
                  colorTarget = &targetManager.get(colorTargetKey, true);
-@@ -288,6 +770,7 @@ namespace RT64 {
+@@ -288,6 +765,7 @@ namespace RT64 {
                  if (i < framesToPresent) {
                      uint32_t targetIndex = usingMSAA ? i : (i - 1);
                      colorTarget = ext.sharedResources->interpolatedColorTargets[targetIndex].get();
@@ -753,7 +748,7 @@ index 3227ab1..1c19594 100644
                  }
                  else {
                      colorTarget = nullptr;
-@@ -341,7 +824,7 @@ namespace RT64 {
+@@ -341,7 +819,7 @@ namespace RT64 {
                  }
                  
                  commandList->setFramebuffer(swapChainFramebuffer);
@@ -762,7 +757,7 @@ index 3227ab1..1c19594 100644
  
                  if (renderParams.texture != nullptr) {
                      commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(renderParams.texture, RenderTextureLayout::SHADER_READ));
-@@ -350,7 +833,7 @@ namespace RT64 {
+@@ -350,7 +828,7 @@ namespace RT64 {
  
                  RenderHookDraw *drawHook = GetRenderHookDraw();
                  if (drawHook != nullptr) {
@@ -771,7 +766,7 @@ index 3227ab1..1c19594 100644
                  }
  
                  {
-@@ -359,6 +842,38 @@ namespace RT64 {
+@@ -359,6 +837,38 @@ namespace RT64 {
                          inspector->draw(commandList);
                      }
                      
@@ -810,12 +805,12 @@ index 3227ab1..1c19594 100644
                      commandList->barriers(RenderBarrierStage::NONE, RenderTextureBarrier(swapChainTexture, RenderTextureLayout::PRESENT));
                      commandList->end();
                      const RenderCommandList *commandList = ext.presentGraphicsWorker->commandList.get();
-@@ -366,6 +881,14 @@ namespace RT64 {
+@@ -366,6 +876,14 @@ namespace RT64 {
                      RenderCommandSemaphore *signalSemaphore = drawSemaphores[swapChainIndex].get();
                      ext.presentGraphicsWorker->commandQueue->executeCommandLists(&commandList, 1, &waitSemaphore, 1, &signalSemaphore, 1, ext.presentGraphicsWorker->commandFence.get());
                      ext.presentGraphicsWorker->wait();
 +                    if (colorTarget && sotePresentWrite && !present.debuggerFramebuffer.view &&
-+                        singleFramePresentation &&
++                        refreshRate == UserConfiguration::RefreshRate::Original &&
 +                        presentationMode == EnhancementConfiguration::Presentation::Mode::SkipBuffering) {
 +                        lastCompletedPresentationAddress = sotePresentFbAddress;
 +                        lastCompletedPresentationVI = present.screenVI;
@@ -825,7 +820,7 @@ index 3227ab1..1c19594 100644
                  }
              }
  
-@@ -532,6 +1055,7 @@ namespace RT64 {
+@@ -532,6 +1050,7 @@ namespace RT64 {
              }
          }
  
@@ -866,7 +861,7 @@ index 6051f4e..7d076ff 100644
 +        if (sourceReplacement) {
 +            sourceHash = sourceReplacement(replacementContext ? replacementContext() : 0,
 +                state->rdp->rice.lastLoadOpByTMEM[loadTile.tmem], loadTile, width, height, tlut,
-+                tlut ? state->rdp->rice.lastLoadOpByTMEM[256 + (loadTile.siz == 0 ? loadTile.palette * 16 : 0)].texture.address : 0);
++                state->rdp->rice.lastLoadOpByTMEM[256 + (loadTile.siz == 0 ? loadTile.palette * 16 : 0)], contentHash);
 +            if (sourceHash != 0) {
 +                // Scope the cache entry as well as the replacement lookup.
 +                // Keep changing texels in the key: missing replacements must
@@ -1074,31 +1069,7 @@ index 2970e71..ee5fb57 100644
              }
          }
      }
-@@ -806,6 +867,23 @@ namespace RT64 {
-             flushFramebufferOperations(lastFbPair);
-         }
-         
-+        // SotE submits its depth and color clears in a separate task. Keep them
-+        // with the scene so replaying a subframe starts from the same buffers.
-+        if (combineSceneClear && workload.fbPairCount == 2) {
-+            const auto &depth = workload.fbPairs[0];
-+            const auto &color = workload.fbPairs[1];
-+            auto fullClear = [](const FramebufferPair &p) {
-+                return p.fillRectOnly && p.gameCallCount == 1 && !p.drawColorRect.isEmpty() &&
-+                    p.drawColorRect.left(false) == 0 && p.drawColorRect.top(false) == 0 &&
-+                    p.drawColorRect.right(true) == int32_t(p.colorImage.width) &&
-+                    p.scissorRect.fullyInside(p.drawColorRect);
-+            };
-+            if (fullClear(depth) && fullClear(color) && depth.colorImage.address == color.depthImage.address &&
-+                depth.colorImage.address != color.colorImage.address) {
-+                return;
-+            }
-+        }
-+
-         // Copy the current state's extended parameters into the workload.
-         workload.extended.ditherNoiseStrength = extended.ditherNoiseStrength;
-         workload.extended.texcoordWrapPoint = extended.texcoordWrapPoint;
-@@ -2656,6 +2734,28 @@ namespace RT64 {
+@@ -2656,6 +2717,28 @@ namespace RT64 {
  
      void State::advanceWorkload(Workload &workload, bool paused) {
          workload.workloadId = ++workloadId;
@@ -1127,7 +1098,7 @@ index 2970e71..ee5fb57 100644
          workload.presentId = presentId;
          workload.debuggerCamera = debuggerInspector.camera;
          workload.debuggerRenderer = debuggerInspector.renderer;
-@@ -2801,4 +2901,4 @@ namespace RT64 {
+@@ -2801,4 +2884,4 @@ namespace RT64 {
              break;
          }
      }
@@ -1601,15 +1572,3 @@ index 0000000..495d779
 +    GroupMemoryBarrierWithGroupSync();
 +    Histograms.InterlockedAdd((gid.z * BINS + index) * 4, bins[index]);
 +}
-diff --git a/src/hle/rt64_state.h b/src/hle/rt64_state.h
-index 7a8c13b..58d17d1 100644
---- a/src/hle/rt64_state.h
-+++ b/src/hle/rt64_state.h
-@@ -116,6 +116,7 @@ namespace RT64 {
-         ProfilingTimer viChangedProfiler = ProfilingTimer(120);
-         std::filesystem::path dumpingTexturesDirectory;
-         bool configurationSaveQueued = false;
-+        bool combineSceneClear = false;
-         uint64_t workloadId = 0;
-         uint64_t presentId = 0;
-         uint32_t ditherRandomSeed = 0;
