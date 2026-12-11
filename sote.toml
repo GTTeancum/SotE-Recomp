@@ -13,6 +13,8 @@ renamed = []
 hook = [
     # Draw Dash's weapon-bearing arm after the world traversal and before the foreground HUD.
     { func = "func_800BB11C", before_vram = 0x800BB16C, text = "SOTE_FIRST_PERSON_DRAW(rdram, ctx);" },
+    # Material flag 0x10 is the retail two-sided bit (no G_CULL_BACK). Dash's gloves and blaster need it (issue #44).
+    { func = "func_800BBAA0", before_vram = 0x800BC360, text = "ctx->r25 |= SOTE_MESH_TWO_SIDED(rdram, (uint32_t)ctx->r19);" },
     { func = "func_8000A020", before_vram = 0x8000A020, text = "sote_flight_camera_begin(rdram);" },
     { func = "func_8000A020", before_vram = 0x8000A648, text = "sote_flight_camera_apply(rdram);" },
     { func = "func_80007A04", before_vram = 0x80007A04, text = "sote_communicator_input_state(rdram);" },

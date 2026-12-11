@@ -4,6 +4,7 @@
 #include "recomp.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -80,6 +81,37 @@ extern "C" void sote_modern_projectile(uint8_t* ram, void* context) {
     const uint32_t projectile=read<uint32_t>(ram,uint32_t(ctx.r17))+uint32_t(ctx.r16);
     if (!address(projectile,0xb0)) return;
     sote::first_person_blaster::animation.fire(shooter);
+    // First person draws its own arm in front of the camera, so the native
+    // muzzle (Dash's third-person hand) is somewhere else on screen. Start
+    // the bolt on the ray through the drawn muzzle, at the native muzzle's
+    // distance from the eye, unless scenery is in the way (#45).
+    {
+        std::array<float,3> near_point{}, far_point{};
+        const uint32_t camera=read<uint32_t>(ram,0x800D08A4);
+        if (address(shooter,0x74) && address(camera,0x80) &&
+            sote::first_person_blaster::animation.muzzle_ray(shooter,near_point,far_point)) {
+            const Vec eye=read<Vec>(ram,camera+0x44), native=read<Vec>(ram,projectile+0x50);
+            const Vec near_world{near_point[0],near_point[1],near_point[2]};
+            const Vec ray=unit(Vec{far_point[0],far_point[1],far_point[2]}-near_world);
+            const float reach=length(native-eye);
+            const uint32_t ignore=read<uint32_t>(ram,shooter+0x70);
+            const Vec start=eye+ray*reach;
+            if (std::getenv("SOTE_TRACE_FIRST_PERSON_BLASTER")) {
+                const Vec forward=unit(read<Vec>(ram,camera+0x24));
+                std::printf("[sote][blaster-muzzle] eye=%.3f,%.3f,%.3f near=%.3f,%.3f,%.3f ray=%.3f,%.3f,%.3f "
+                    "forward=%.3f,%.3f,%.3f native=%.3f,%.3f,%.3f reach=%.3f\n",eye.x,eye.y,eye.z,
+                    near_world.x,near_world.y,near_world.z,ray.x,ray.y,ray.z,forward.x,forward.y,forward.z,
+                    native.x,native.y,native.z,reach);
+            }
+            if (finite(eye) && finite(native) && finite(near_world) && finite(ray) && dot(ray,ray)>0.9f &&
+                length(near_world-eye)<1.0f && reach>0.05f && reach<8.0f && address(ignore,0x20) &&
+                dot(ray,unit(read<Vec>(ram,camera+0x24)))>0.5f) {
+                const Hit blocked=trace(ram,ctx,eye,start,ignore);
+                if (std::isfinite(blocked.distance) && (blocked.distance<0 || blocked.distance>=reach))
+                    write(ram,projectile+0x50,start);
+            }
+        }
+    }
     if (std::getenv("SOTE_TRACE_PROJECTILE_SPAWNS")) {
         std::printf("[sote][projectile-spawn] shooter=%08X modern_player=%d\n",
             shooter,sote::modern_controls::owns_player(shooter));

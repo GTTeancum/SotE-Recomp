@@ -104,6 +104,65 @@ bool write_matrix(uint8_t* ram, uint32_t address, const Matrix& matrix) {
     return true;
 }
 
+bool read_matrix(const uint8_t* ram, uint32_t address, Matrix& matrix) {
+    if (!valid(address, 64)) return false;
+    for (unsigned row = 0; row < 4; ++row) {
+        for (unsigned col = 0; col < 4; ++col) {
+            const auto offset = (row * 4 + col) * 2;
+            const uint32_t fixed = (uint32_t(read<uint16_t>(ram, address + offset)) << 16) |
+                read<uint16_t>(ram, address + 32 + offset);
+            matrix[row][col] = float(int32_t(fixed)) / 65536.0f;
+        }
+    }
+    return true;
+}
+
+bool invert(const Matrix& m, Matrix& out) {
+    // Gauss-Jordan with partial pivoting; doubles keep fixed-point input exact.
+    double a[4][8];
+    for (unsigned r = 0; r < 4; ++r)
+        for (unsigned c = 0; c < 8; ++c) a[r][c] = c < 4 ? m[r][c] : (c - 4 == r ? 1 : 0);
+    for (unsigned c = 0; c < 4; ++c) {
+        unsigned pivot = c;
+        for (unsigned r = c + 1; r < 4; ++r) if (std::abs(a[r][c]) > std::abs(a[pivot][c])) pivot = r;
+        if (std::abs(a[pivot][c]) < 1e-12) return false;
+        for (unsigned k = 0; k < 8; ++k) std::swap(a[c][k], a[pivot][k]);
+        const double scale = 1 / a[c][c];
+        for (unsigned k = 0; k < 8; ++k) a[c][k] *= scale;
+        for (unsigned r = 0; r < 4; ++r) {
+            if (r == c) continue;
+            const double factor = a[r][c];
+            for (unsigned k = 0; k < 8; ++k) a[r][k] -= factor * a[c][k];
+        }
+    }
+    for (unsigned r = 0; r < 4; ++r)
+        for (unsigned c = 0; c < 4; ++c) out[r][c] = float(a[r][c + 4]);
+    return true;
+}
+
+// Dash's mesh leaves, gathered once per frame from his skeleton. Host-side
+// only; the game's nodes are read, never written.
+bool draw_two_sided = false;
+struct DashMeshes {
+    uint32_t frame = 0, player = 0;
+    unsigned count = 0;
+    std::array<uint32_t, 96> nodes{};
+} dash_meshes;
+
+void collect_meshes(const uint8_t* ram, uint32_t node, unsigned depth, DashMeshes& out) {
+    if (depth > 24 || !valid(node, 0x18)) return;
+    const auto tag = read<uint16_t>(ram, node);
+    if (tag == 0x3064) {
+        if (out.count < out.nodes.size()) out.nodes[out.count++] = node;
+        return;
+    }
+    if (tag != 0xD065 || !valid(node, 0x48)) return;
+    const auto count = read<uint32_t>(ram, node + 0xC);
+    const auto list = read<uint32_t>(ram, node + 0x10);
+    if (count > 32 || !valid(list, count * 4)) return;
+    for (unsigned i = 0; i < count; ++i) collect_meshes(ram, read<uint32_t>(ram, list + i * 4), depth + 1, out);
+}
+
 void command(uint8_t* ram, uint32_t op, uint32_t argument) {
     const auto cursor = read<uint32_t>(ram, list_pointer);
     write(ram, cursor, op);
@@ -119,6 +178,30 @@ void draw_part(uint8_t* ram, recomp_context& ctx, uint32_t scratch_node, uint32_
     ctx.r4 = static_cast<int32_t>(scratch_node);
     func_800BBAA0(ram, &ctx);
 }
+}
+
+// 800BBAA0 builds each material's geometry mode; bit 0x10 of the material
+// flags leaves back-face culling off. Dash's gloves and blaster are open
+// meshes, so draw his own model and the first-person arm two-sided (#44).
+extern "C" uint32_t sote_mesh_two_sided(uint8_t* ram, uint32_t mesh) {
+    if (draw_two_sided) return 0x10;
+    const auto frame = read<uint32_t>(ram, 0x8018E9B0);
+    auto player = read<uint32_t>(ram, 0x80112B30);
+    if (!valid(player, 0x264)) player = 0;
+    if (player && read<uint32_t>(ram, player) != 0x48756D6Eu && read<uint32_t>(ram, player) != 0x48756D54u) player = 0;
+    if (!player) player = sote::first_person_blaster::animation.current().player;
+    if (!valid(player, 0x264)) return 0;
+    if (frame != dash_meshes.frame || player != dash_meshes.player) {
+        dash_meshes.frame = frame;
+        dash_meshes.player = player;
+        dash_meshes.count = 0;
+        const auto tag = read<uint32_t>(ram, player);
+        if (tag == 0x48756D6Eu || tag == 0x48756D54u)
+            collect_meshes(ram, read<uint32_t>(ram, player + (tag == 0x48756D54u ? 0x19c : 0x188)), 0, dash_meshes);
+    }
+    for (unsigned i = 0; i < dash_meshes.count; ++i)
+        if (dash_meshes.nodes[i] == mesh) return 0x10;
+    return 0;
 }
 
 extern "C" void sote_draw_first_person_blaster(uint8_t* ram, void* context) {
@@ -190,11 +273,36 @@ extern "C" void sote_draw_first_person_blaster(uint8_t* ram, void* context) {
     command(ram, 0x01060040, elbow); // load and push modelview
     const auto old_stack = read<uint16_t>(ram, mesh_stack_flag);
     write<uint16_t>(ram, mesh_stack_flag, 1);
+    // -1 is the game's own "no cached geometry mode" value; it makes the
+    // first material state its culling instead of inheriting the world's.
+    write(ram, 0x80192F3C, UINT32_MAX);
+    draw_two_sided = true;
     draw_part(ram, ctx, scratch, arm.forearm);
     command(ram, 0x01020040, wrist);
     draw_part(ram, ctx, scratch, arm.hand);
     if (arm.blaster) draw_part(ram, ctx, scratch, arm.blaster);
+    draw_two_sided = false;
     write(ram, mesh_stack_flag, old_stack);
+    {
+        // Record the drawn muzzle for shots. The blaster's barrel group spans
+        // -7.84..-1.92 bone units on X (8 mesh units each) with the barrel
+        // along its top edge, about two bone units up (-Y) from the wrist.
+        constexpr float muzzle_x = -62.7f, muzzle_y = -15.6f;
+        const auto unscaled = wrist_in_view(pose);
+        float muzzle[3];
+        for (unsigned i = 0; i < 3; ++i)
+            muzzle[i] = unscaled[3][i] + muzzle_x * unscaled[0][i] + muzzle_y * unscaled[1][i];
+        sote::first_person_blaster::MuzzleView drawn;
+        Matrix world_projection{};
+        drawn.player = pose.player;
+        if (muzzle[2] < -4.0f && read_matrix(ram, frame + 0xC0, world_projection) &&
+            invert(world_projection, drawn.unproject)) {
+            drawn.ndc_x = projection[0][0] * muzzle[0] / -muzzle[2];
+            drawn.ndc_y = projection[1][1] * muzzle[1] / -muzzle[2];
+            drawn.valid = std::abs(drawn.ndc_x) < 1.5f && std::abs(drawn.ndc_y) < 1.5f;
+        }
+        sote::first_person_blaster::animation.set_view(drawn);
+    }
     command(ram, 0xBD000000, 0);
     command(ram, 0x01030040, frame + 0xC0);
     command(ram, 0x03800010, viewport);

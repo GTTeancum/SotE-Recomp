@@ -118,18 +118,19 @@ menu_skin::Image centered_aim_marker(unsigned width, unsigned height) {
         for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
             if (x < 0 || y < 0 || x >= int(width) || y >= int(height)) continue;
             const size_t p = (size_t(y) * width + unsigned(x)) * 4;
-            image.rgba[p] = 111; image.rgba[p + 1] = 233;
-            image.rgba[p + 2] = 255; image.rgba[p + 3] = alpha;
+            // Silver grey, like classic FPS crosshairs.
+            image.rgba[p] = 192; image.rgba[p + 1] = 192;
+            image.rgba[p + 2] = 200; image.rgba[p + 3] = alpha;
         }
     };
     const int inner = std::max(5, int(std::lround(8 * scale)));
     const int outer = std::max(inner + 3, int(std::lround(15 * scale)));
     const int thickness = std::max(1, int(std::lround(scale)));
-    line(cx - thickness, cy - thickness, cx + thickness, cy + thickness, 220);
-    line(cx - thickness, cy - outer, cx + thickness, cy - inner, 235);
-    line(cx - thickness, cy + inner, cx + thickness, cy + outer, 235);
-    line(cx - outer, cy - thickness, cx - inner, cy + thickness, 235);
-    line(cx + inner, cy - thickness, cx + outer, cy + thickness, 235);
+    line(cx - thickness, cy - thickness, cx + thickness, cy + thickness, 255);
+    line(cx - thickness, cy - outer, cx + thickness, cy - inner, 255);
+    line(cx - thickness, cy + inner, cx + thickness, cy + outer, 255);
+    line(cx - outer, cy - thickness, cx - inner, cy + thickness, 255);
+    line(cx + inner, cy - thickness, cx + outer, cy + thickness, 255);
     return image;
 }
 

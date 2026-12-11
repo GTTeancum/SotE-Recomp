@@ -17,6 +17,8 @@ void sote_diagnostic_palace_ray(uint8_t* rdram, uint32_t object);
 void sote_modern_projectile(uint8_t* rdram, void* context);
 void sote_draw_first_person_blaster(uint8_t* rdram, void* context);
 #define SOTE_FIRST_PERSON_DRAW sote_draw_first_person_blaster
+uint32_t sote_mesh_two_sided(uint8_t* rdram, uint32_t mesh);
+#define SOTE_MESH_TWO_SIDED sote_mesh_two_sided
 void sote_modern_impact(uint8_t* rdram, void* context);
 
 // Native-command music replacement. Keep effects on the original sound path.
