@@ -858,6 +858,13 @@ void focus_lost() {
 void scroll(int rows) {std::lock_guard lock(state.mutex);if(state.editor.phase==Phase::Browse&&state.menu_valid)move_selection(rows);}
 bool capturing() {std::lock_guard lock(state.mutex);return state.editor.editing&&state.editor.phase!=Phase::Browse&&state.editor.phase!=Phase::Settle;}
 EditorView editor_view(){std::lock_guard lock(state.mutex);return state.editor;}
+bool has_pad_overrides() {
+    std::lock_guard lock(state.mutex);
+    if (!state.play_valid || state.assignments.overrides.empty()) return false;
+    for (const auto& row : state.play_layout[state.context])
+        if (state.assignments.overrides.contains(storage_key(row, Device::Controller))) return true;
+    return false;
+}
 PhysicalInput remap(const PhysicalInput& raw,bool native_menu_visible) {
     std::lock_guard lock(state.mutex);
     if(native_menu_visible||!state.play_valid||clock_ms()-state.context_time>200) {

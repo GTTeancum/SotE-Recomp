@@ -116,6 +116,7 @@ void scroll(int rows);
 bool capturing();
 EditorView editor_view();
 PhysicalInput remap(const PhysicalInput& input, bool native_menu_visible);
+bool has_pad_overrides();
 bool context_active(Context context);
 bool on_foot_camera_cycle_only();
 uint16_t map_on_foot_buttons(uint16_t canonical);

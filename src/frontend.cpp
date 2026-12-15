@@ -26,6 +26,7 @@
 
 #include "host_platform.hpp"
 #include <SDL.h>
+#include "switch_n64.hpp"
 
 namespace sote::frontend {
 namespace {
@@ -131,6 +132,7 @@ std::atomic<bool> movie_guest_advance{false};
 std::atomic<bool> movie_guest_start{false};
 std::atomic<bool> swallow_movie_skip{false};
 SDL_GameController* controller = nullptr;
+switch_n64::Layout pad_layout = switch_n64::Layout::Other;
 bool initialized = false;
 
 struct DiagnosticPadPulse {
@@ -529,6 +531,7 @@ void find_controller() {
         SDL_GameControllerGetAttached(controller) == SDL_TRUE) {
         return;
     }
+    pad_layout = switch_n64::Layout::Other;
     if (controller != nullptr) {
         SDL_GameControllerClose(controller);
         controller = nullptr;
@@ -537,9 +540,13 @@ void find_controller() {
         if (SDL_IsGameController(i)) {
             controller = SDL_GameControllerOpen(i);
             if (controller != nullptr) {
+                pad_layout = switch_n64::detect(controller);
                 std::printf(
                     "[sote] controller connected: %s\n",
                     SDL_GameControllerName(controller));
+                if (pad_layout != switch_n64::Layout::Other)
+                    std::printf("[sote] Switch N64 detected, C buttons via %s\n",
+                        pad_layout == switch_n64::Layout::Switch ? "Switch buttons" : "right stick");
                 std::fflush(stdout);
                 return;
             }
@@ -940,6 +947,15 @@ void poll_input() {
          menu->screen == sote::menu_skin::Screen::Schemes ||
          (menu->screen == sote::menu_skin::Screen::Controls && !menu->binding_editing));
     const bool binding_screen = menu && menu->screen == sote::menu_skin::Screen::Controls && menu->rebinding;
+    const bool n64_pad = raw_input.connected && !diagnostic_pad &&
+        pad_layout != switch_n64::Layout::Other && !control_bindings::has_pad_overrides();
+    const uint16_t native_buttons = n64_pad ? switch_n64::buttons(pad_layout, raw_input) : 0;
+    if (n64_pad && !binding_screen && pad_layout == switch_n64::Layout::Switch) {
+        // C-right is reported as Back and C-down as RT. Neither should
+        // cancel a menu, change pages, or trigger a quick turn.
+        raw_input.buttons[SDL_CONTROLLER_BUTTON_BACK] = 0;
+        raw_input.axes[SDL_CONTROLLER_AXIS_TRIGGERRIGHT] = 0;
+    }
     const auto now_ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count());
     const auto editor_before = binding_screen ? control_bindings::editor_view() : control_bindings::EditorView{};
@@ -993,6 +1009,13 @@ void poll_input() {
         input_snapshot.store(input, std::memory_order_relaxed);
         return;
     }
+    if (n64_pad) {
+        raw_input.buttons.fill(0);
+        raw_input.axes[SDL_CONTROLLER_AXIS_RIGHTX] = 0;
+        raw_input.axes[SDL_CONTROLLER_AXIS_RIGHTY] = 0;
+        raw_input.axes[SDL_CONTROLLER_AXIS_TRIGGERLEFT] = 0;
+        raw_input.axes[SDL_CONTROLLER_AXIS_TRIGGERRIGHT] = 0;
+    }
     mapped_input = menu ? control_bindings::menu_navigation(raw_input) :
         control_bindings::remap(raw_input, false);
     const sote::controls_menu::ModernControlsTuning controls =
@@ -1004,7 +1027,13 @@ void poll_input() {
     Sint16 raw_ly = 0;
     Sint16 raw_rx = 0;
     Sint16 raw_ry = 0;
-    if (raw_input.connected) {
+    if (n64_pad) {
+        buttons = native_buttons;
+        raw_lx = raw_input.axes[SDL_CONTROLLER_AXIS_LEFTX];
+        raw_ly = raw_input.axes[SDL_CONTROLLER_AXIS_LEFTY];
+        x = normalize_axis(raw_lx, controls);
+        y = -normalize_axis(raw_ly, controls);
+    } else if (raw_input.connected) {
         const bool classic_foot_pad = !menu &&
             control_bindings::context_active(control_bindings::Context::OnFoot) &&
             sote::controls_menu::current_scheme(
