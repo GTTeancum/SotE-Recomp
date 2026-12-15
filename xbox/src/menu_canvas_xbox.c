@@ -71,11 +71,13 @@ static void pixel(int x,int y,Color c,unsigned coverage){
     *dst=v;
 }
 static void rect(float x,float y,float w,float h,Color c){
-    int x0=imax(0,iround(offset_x+x*scale)),y0=imax(0,iround(offset_y+y*scale_y));
-    int x1=imin(canvas_width,iround(offset_x+(x+w)*scale)),y1=imin(band_height,iround(offset_y+(y+h)*scale_y));
-    /* Keep one-design-pixel dividers visible at SD output. */
-    if(w>0&&x1<=x0)x1=imin(canvas_width,x0+1);
-    if(h>0&&y1<=y0)y1=imin(band_height,y0+1);
+    if(w<=0 || h<=0)return;
+    int x0=iround(offset_x+x*scale),y0=iround(offset_y+y*scale_y);
+    /* Give thin dividers one pixel before clipping. Expanding an empty
+       intersection would repeat earlier rows at the top of each HD band. */
+    int x1=imin(canvas_width,imax(x0+1,iround(offset_x+(x+w)*scale)));
+    int y1=imin(band_height,imax(y0+1,iround(offset_y+(y+h)*scale_y)));
+    x0=imax(0,x0);y0=imax(0,y0);
     for(int yy=y0;yy<y1;yy++)for(int xx=x0;xx<x1;xx++)pixel(xx,yy,c,255);
 }
 static void border(float x,float y,float w,float h,Color c,float t){

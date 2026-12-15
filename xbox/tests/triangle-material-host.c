@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "triangle_material.h"
+#include "amber_fx_state.h"
 
 int main(void) {
     const uint32_t w0=0xFC119623u, w1=0xFF2FFFFFu;
@@ -24,6 +25,17 @@ int main(void) {
     assert((w0&31)==3 && ((w1>>6)&7)==7);
     assert(((w1>>21)&7)==1 && ((w1>>3)&7)==7);
     assert(((w1>>18)&7)==3 && (w1&7)==7);
+    /* Frozen Echo Base draw, G_QUAD at guest offset 0x2AB530. */
+    const uint32_t echo=0xFFFCF87Cu;
+    assert(xb_triangle_texture_replace(0xFCFFFFFFu,echo,(0x9AC80u>>20)&3));
+    assert(((echo>>15)&7)==1 && ((echo>>9)&7)==4);
+    assert(((echo>>6)&7)==1 && (echo&7)==4);
+    assert(!xb_triangle_texture_replace(0xFCFFFFFFu,echo,1));
+    assert(!xb_triangle_texture_replace(0xFCFFFFFFu,0xFFFE793Cu,0));
+    assert(xb_triangle_texture_replace(0xFCFFFFFFu,0xFFFCF838u,1));
+    assert(xb_tinted_fx_state(0,0xff800040u,w0,w1));
+    assert(!xb_tinted_fx_state(1,0xff800040u,w0,w1));
+    assert(!xb_tinted_fx_state(0,0xff800000u,w0,w1));
     puts("triangle material: exact recognition, rejection, and RGBA mux decode PASS");
     return 0;
 }

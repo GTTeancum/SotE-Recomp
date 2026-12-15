@@ -23,6 +23,7 @@ void xb_hd_textures_toggle(void);
 int xb_pc_movies_preferred(void);
 void xb_pc_movies_toggle(void);
 int xb_pc_movies_available(void);
+int xb_reticle_visible(void);
 /* 0xffff means original mapping; 0 means disabled. Capture physical canonical
    Xbox buttons (A/B/X/Y/black/white/D-pad/RT and host-only LT0x40), NOT native action masks. */
 unsigned xb_binding_get(int context,int action);

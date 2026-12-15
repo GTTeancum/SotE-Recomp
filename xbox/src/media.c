@@ -1,11 +1,13 @@
 #include "recomp_hooks.h"
 #include "runtime.h"
+#include "media_playback.h"
 extern volatile uint32_t sote_input_status[8];
 /* Observe native communicator timing/input without advancing its state. */
 volatile uint32_t sote_communicator_trace[64][10];
 static unsigned comm_serial,last_poll,last_state,last_input;
 static unsigned was_a,consume_a,advance;
 unsigned xb_dialogue_buttons(uint8_t* rdram,unsigned buttons) {
+    buttons=xb_movie_handoff_buttons(rdram,buttons);
     unsigned a=buttons&0x8000;
     int story=MEM_H(0,(int32_t)0x8013CE0E);
     if(!a)consume_a=0;
@@ -37,10 +39,12 @@ void sote_communicator_input_state(uint8_t* rdram) {
     }
 }
 
-/* Native media hooks only. Direct SAN integration remains pending. */
+
 volatile struct {uint32_t frames,text,cues,intro_sprites;} sote_media_status;
 void sote_pc_voice_frame(uint8_t* rdram){
     sote_media_status.frames++;
+    xb_speech_tick(rdram);
+    xb_movie_dispatch(rdram);
     unsigned poll=sote_input_status[0],state=MEM_H(0,(int32_t)0x800DD2D0);
     unsigned input=MEM_W(0,(int32_t)0x801130A8);
     if(MEM_H(0,(int32_t)0x8013CE0E)==4 &&
@@ -56,7 +60,7 @@ void sote_pc_voice_frame(uint8_t* rdram){
     }
 }
 void sote_pc_voice_text(uint8_t* rdram,uint32_t pointer){(void)rdram;sote_media_status.text=pointer;}
-void sote_pc_voice_harpoon(uint8_t* rdram,uint32_t source){(void)rdram;(void)source;sote_media_status.cues++;}
+
 int sote_intro_story_sprite(uint8_t* rdram,uint32_t sprite) {
-    (void)rdram;(void)sprite;sote_media_status.intro_sprites++;return 0;
+    sote_media_status.intro_sprites++;return xb_movie_story_sprite(rdram,sprite);
 }

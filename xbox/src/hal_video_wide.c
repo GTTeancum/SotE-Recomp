@@ -19,6 +19,7 @@
 #include <stdbool.h>
 #include "display_mode.h"
 #include "performance.h"
+#include "hardware_test.h"
 
 
 // Registers
@@ -502,7 +503,7 @@ void xb_display_vi_blank(int black)
 	viBlank = black != 0;
 	const GAMMA_RAMP_ENTRY *ramp = viBlank ? blackGammaRamp : gammaRampEntries;
 	writeGammaRamp(ramp);
-	if (xb_perf_enabled == XB_PROFILE_RETAIL) {
+	if (xb_perf_enabled == XB_PROFILE_RETAIL || xb_hardware_test) {
 		unsigned mismatch = 0;
 		/* VGA DAC read index is the port immediately before the write index. */
 		VIDEOREG8(NV_USER_DAC_WRITE_MODE_ADDRESS - 1) = 0;

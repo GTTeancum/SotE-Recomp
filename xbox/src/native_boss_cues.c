@@ -2,12 +2,7 @@
 #include <string.h>
 #include "boss_movie_queue.h"
 #include "rdram_guard.h"
-/* Preserve the PC's optional movie notification queue, not a fatal import.
- * No guest state, native reveal timer or actor command is modified here.
- * Until an enabled, available Xbox movie backend consumes a cue, the native
- * N64 reveal continues. Disabled/unavailable cues are consumed as fallback
- * immediately, so enabling movies later cannot play an old encounter.
- */
+/* Coalesce actor notifications until the game frame can present the film. */
 volatile uint32_t sote_native_boss_cues[4]; /* Gall count/actor, Palace count/actor */
 static struct {uint32_t pending,actor;} queue[2];
 static uint32_t movies_enabled,available_movies;

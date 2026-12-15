@@ -10,6 +10,8 @@
 #include "texture.h"
 #include "hd_texture.h"
 #include "gpu.h"
+#include "media_playback.h"
+#include "menu_settings.h"
 #include "aspect_xbox.h"
 #include "cockpit_mask.h"
 #include "wide_fx_state.h"
@@ -771,9 +773,7 @@ static void triangle_impl(uint8_t* rdram,unsigned a,unsigned b,unsigned c) {
     int shade_only=registers[0xFC][0]==0xFCFFFFFF &&
         ((registers[0xFC][1]==0xFFFE793C && cycle==0) ||
          (registers[0xFC][1]==0xFFFE7838 && cycle==1));
-    /* Suprosa: cycle0 RGB=TEXEL0, alpha=SHADE; cycle1 passes COMBINED.
-       Vertex RGB must not tint the texture in this replacement mode. */
-    int texture_replace=registers[0xFC][0]==0xFCFFFFFF && registers[0xFC][1]==0xFFFCF838 && cycle==1;
+    int texture_replace=xb_triangle_texture_replace(registers[0xFC][0],registers[0xFC][1],cycle);
     if(!mip_blend && !upper_mip && !texture_shade && !texture_primitive && !primitive_mask && !texture_alpha && !shade_only && !shade_passthrough && !texture_replace)xb_unsupported(0xE5050004);
     int mode=texture_replace?7:upper_mip?5:shade_only?4:primitive_modulated?6:primitive_mask?2:texture_alpha?3:shade_alpha;
     const int fog_blend=(other_lo&0xcccc0000u)==0xc8000000u;
@@ -916,16 +916,15 @@ static int solid_transition(uint8_t* rdram,uint32_t w0,uint32_t w1,uint32_t st,u
         color_width!=320 || scissor[0]||scissor[1]||scissor[2]!=320||scissor[3]!=240)return 0;
     const unsigned ch=registers[0xFC][0],cl=registers[0xFC][1];
     if(!((ch==0xfc11fe23 && cl==0xfffff3f9)||(ch==0xfc119623 && cl==0xff2fffff)))return 0;
-    const int amber=(color>>8)!=0;
-    if(amber && !xb_amber_fx_state(MEM_HU(0,(int32_t)0x8013CE0E),MEM_W(0,(int32_t)0x800DD2BC),geometry,
-               w0,w1,st,step,color,other_hi,other_lo,ch,cl))return 0;
+    const int tinted=(color>>8)!=0;
+    if(tinted && !xb_tinted_fx_state(MEM_W(0,(int32_t)0x800DD2BC),color,ch,cl))return 0;
     const xb_tile* d=&xb_tiles[tile];
-    if((amber && d->palette!=0) || d->format!=0 || d->size!=2 || d->left||d->top||d->right!=60||d->bottom||d->line!=4 ||
+    if((tinted && d->palette!=0) || d->format!=0 || d->size!=2 || d->left||d->top||d->right!=60||d->bottom||d->line!=4 ||
         d->tmem!=0||d->mask_s||d->mask_t||d->shift_s||d->shift_t||d->mode_s!=2||d->mode_t!=2)return 0;
-    ++sote_wide_fx[0];if(amber)++sote_amber_fx[0];
+    ++sote_wide_fx[0];if(tinted)++sote_amber_fx[0];
     /* Require all 16 opaque white texels, not just a witnessed sample. */
     if(!xb_amber_fx_white(xb_texture_memory()))return 0;
-    ++sote_wide_fx[1];if(amber)++sote_amber_fx[1];return amber?2:1;
+    ++sote_wide_fx[1];if(tinted)++sote_amber_fx[1];return tinted?2:1;
 }
 static void rectangle(uint8_t* rdram,uint32_t w0,uint32_t w1,uint32_t* pc) {
     uint32_t half1=word(rdram,*pc),st=word(rdram,*pc+4);
@@ -1210,6 +1209,52 @@ void xb_video_task(uint8_t* rdram,const uint32_t* task) {
     pending=1;sote_video_status.tasks++;
     trace(1,0);
 }
+
+/* Physical-console movie checks: submitted, scanned, mismatched, nonblack. */
+volatile uint32_t sote_movie_scanout[4];
+void xb_present_movie(const uint8_t* image,unsigned w,unsigned h,unsigned stride,const uint32_t* pal) {
+    retire_graphics_work();
+    unsigned target=(uint32_t)pb_back_buffer()&0x03ffffff;
+    while(VIDEOREG(PCRTC_START)==target)Sleep(1);
+    xb_gpu_invalidate_state();pb_reset();pb_target_back_buffer();
+    pb_fill(0,0,pb_back_buffer_width(),pb_back_buffer_height(),0xff000000);
+    xb_gpu_movie(image,w,h,stride,pal);
+    xb_gpu_flush();
+    sote_video_capture[0]=(uint32_t)pb_back_buffer();
+    sote_video_capture[1]=pb_back_buffer_width();sote_video_capture[2]=pb_back_buffer_height();
+    sote_video_capture[3]=pb_back_buffer_pitch();
+    const void* rendered=pb_back_buffer();
+    while(pb_finished())Sleep(0);
+    if(xb_hardware_test){
+        unsigned frame=++sote_movie_scanout[0];
+        unsigned deadline=GetTickCount()+50;
+        while((VIDEOREG(PCRTC_START)&0x03ffffff)!=target && (int)(deadline-GetTickCount())>0)Sleep(1);
+        if((VIDEOREG(PCRTC_START)&0x03ffffff)==target){
+            sote_movie_scanout[1]++;
+            unsigned rgb=0;
+            for(unsigned y=1;y<8;y++)for(unsigned x=1;x<12;x++){
+                const uint8_t* row=(const uint8_t*)rendered+(y*pb_back_buffer_height()/8)*pb_back_buffer_pitch();
+                unsigned col=x*pb_back_buffer_width()/12;
+                rgb|=xb_display_bpp==16 ? ((const volatile uint16_t*)row)[col] :
+                    ((const volatile uint32_t*)row)[col]&0xffffff;
+            }
+            if(rgb)sote_movie_scanout[3]++;
+            if(frame==xb_capture_movie_frame)xb_hardware_movie_scanout(rendered);
+        }else sote_movie_scanout[2]++;
+    }
+    gameplay_gpu_pending=1;pending=0;stars_pending=0;
+}
+static void draw_aim_marker(uint8_t* rdram) {
+    if(MEM_W(0,(int32_t)0x800DD2BC)==1 || !xb_reticle_visible())return;
+    int h=pb_back_buffer_height(),x=pb_back_buffer_width()/2,y=h/2;
+    float scale=h<540?.75f:h/720.f;
+    int a=(int)(8*scale+.5f),b=(int)(15*scale+.5f),t=(int)(scale+.5f);
+    unsigned c=0xffc0c0c8;
+    xb_gpu_flush();xb_gpu_invalidate_state();
+    pb_fill(x-t,y-t,2*t+1,2*t+1,c);
+    pb_fill(x-t,y-b,2*t+1,b-a+1,c);pb_fill(x-t,y+a,2*t+1,b-a+1,c);
+    pb_fill(x-b,y-t,b-a+1,2*t+1,c);pb_fill(x+a,y-t,b-a+1,2*t+1,c);
+}
 void osViSwapBuffer_recomp(uint8_t* rdram,recomp_context* ctx) {
     (void)rdram;next_framebuffer=(uint32_t)ctx->r4;
     trace(2,next_framebuffer);
@@ -1220,7 +1265,12 @@ void osViSwapBuffer_recomp(uint8_t* rdram,recomp_context* ctx) {
         if(compare_array_pixels)compare_frame(rdram);
         uint64_t overlay_timer=xb_perf_begin();
         cockpit_before_host_overlays(rdram);
+        draw_aim_marker(rdram);
         xb_menu_draw(rdram);
+        if(xb_movie_cover_native()){
+            xb_gpu_flush();xb_gpu_invalidate_state();
+            pb_fill(0,0,pb_back_buffer_width(),pb_back_buffer_height(),0xff000000);
+        }
         xb_budget_present(MEM_HU(0,(int32_t)0x8013CE0E),MEM_W(0,(int32_t)0x800DD2BC)==1);
         extern void xb_hd_probe_present(unsigned, unsigned);
         xb_hd_probe_present(MEM_HU(0,(int32_t)0x8013CE0E),MEM_W(0,(int32_t)0x800DD2BC)==1);

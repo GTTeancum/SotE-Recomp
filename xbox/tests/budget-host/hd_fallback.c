@@ -16,6 +16,9 @@ extern volatile uint32_t sote_budget_optional[8],sote_budget_native_gpu[4],sote_
 static unsigned free_pages=4096,flushes,contiguous_calls;
 xb_tile xb_tiles[8];
 uint32_t xb_texture_generation;
+void xb_texture_rice_names(unsigned tile,unsigned tlut,uint64_t names[2]){
+    (void)tile;(void)tlut;names[0]=names[1]=0;
+}
 void InitializeCriticalSection(CRITICAL_SECTION* m){assert(!pthread_mutex_init(m,NULL));}
 void EnterCriticalSection(CRITICAL_SECTION* m){assert(!pthread_mutex_lock(m));}
 void LeaveCriticalSection(CRITICAL_SECTION* m){assert(!pthread_mutex_unlock(m));}

@@ -1,3 +1,4 @@
+#include "media_playback.h"
 #include "modern_platform.hpp"
 #include "hardware_test.h"
 #include <cstdio>
@@ -27,7 +28,7 @@ struct Version5 { unsigned magic, generation; int values[12]; int extras[12]; ui
 struct Record { unsigned magic, generation; int values[12]; int extras[12]; uint16_t bindings[5][48]; unsigned pc_movies, hd_textures, invert_flight, checksum; };
 static_assert(sizeof(Version4)==592 && sizeof(Version5)==596 && sizeof(Record)==600, "Settings wire layout changed");
 unsigned hd_preference=1; // fresh/legacy journals default ON when a pack is installed
-unsigned pc_movies_preference, invert_flight;
+unsigned pc_movies_preference=1, invert_flight;
 uint16_t binding_overrides[5][48];
 unsigned generation; int active=-1;
 const char* paths[]={"E:\\UDATA\\534f5445\\controls0.bin","E:\\UDATA\\534f5445\\controls1.bin"};
@@ -114,7 +115,7 @@ extern "C" int xb_hd_textures_preferred(void){initialize();return hd_preference!
 extern "C" void xb_hd_textures_toggle(void){initialize();hd_preference=!hd_preference;sote_hd_setting[0]=hd_preference;sote_hd_setting[2]++;}
 extern "C" int xb_pc_movies_preferred(void){initialize();return pc_movies_preference!=0;}
 extern "C" void xb_pc_movies_toggle(void){initialize();pc_movies_preference=!pc_movies_preference;xb_boss_movies_set_enabled(pc_movies_preference!=0);}
-extern "C" int xb_pc_movies_available(void){initialize();return xb_boss_movies_available_mask()!=0;}
+extern "C" int xb_pc_movies_available(void){initialize();return xb_any_movies();}
 extern "C" int xb_controls_value(int row) {initialize();return row>=0&&row<12?values[row]:0;}
 extern "C" void xb_controls_change(int row,int direction) {initialize();if(row==12){std::memcpy(values,defaults,sizeof(values));apply();return;}if(row<0||row>=12)return;int v=values[row]+direction*step[row];if(high[row]==1)v=!values[row];if(v<low[row])v=low[row];if(v>high[row])v=high[row];values[row]=v;apply();}
 extern "C" int xb_controls_save() {
@@ -322,3 +323,5 @@ extern "C" unsigned xb_binding_effective(int context,int action,unsigned native_
     }
     return native_mask&~0x40U;
 }
+
+extern "C" int xb_reticle_visible(void){return sote::modern_controls::reticle_visible();}

@@ -48,5 +48,15 @@ int main(void){
     s.adjusting=1;assert(xb_menu_canvas_render(r,&s));
     assert(browse!=0xff17383c && pixels[y*canvas_width+x]==0xff17383c);
  }
+ canvas_width=960;band_height=240;scale=.85f;scale_y=720*.85f/540;offset_x=72;
+ for(int band=240;band<=480;band+=240){
+    offset_y=54-band;
+    memset(pixels,0,sizeof(pixels));
+    heading("Options");
+    border(184,119,665,36,cyan,1);
+    for(int x=0;x<960;x++)assert(!pixels[x]);
+    rect(100,(band-55)/scale_y,100,4,cyan);
+    assert(pixels[180]==0xff6fe9ff);
+ }
  free(copy);free(r);puts("canvas pages/bounds/invalid-atlas/no-guest-write tests passed");
 }

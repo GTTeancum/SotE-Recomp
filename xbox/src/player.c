@@ -15,7 +15,7 @@ volatile uint32_t sote_player_status[8]; /* calls, object, controller, action, e
 volatile uint32_t sote_player_checks;
 static int level(int event) {
     if(event==2 || event==3)return 0;
-    if(event==4)return 1;if(event==6)return 2;
+    if(event==4 || event==5)return 1;if(event==6)return 2;
     if(event>=7 && event<=10)return 3;if(event>=11 && event<=15)return 4;
     if(event==16 || event==17)return 5;if(event>=18 && event<=20)return 6;
     if(event==24 || event==25)return 7;if(event==26 || event==27)return 8;

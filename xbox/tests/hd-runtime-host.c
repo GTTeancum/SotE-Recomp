@@ -8,6 +8,9 @@ const uint8_t* xb_texture_memory(void){static uint8_t data[4096];return data;}
 #include <string.h>
 static uint32_t current_key[17];
 uint32_t xb_texture_generation;
+void xb_texture_rice_names(unsigned tile,unsigned tlut,uint64_t names[2]){
+ (void)tile;(void)tlut;names[0]=names[1]=0;
+}
 int xb_texture_slot_key(unsigned t,unsigned l,unsigned w,unsigned h,uint32_t k[17]){(void)t;(void)l;(void)w;(void)h;memcpy(k,current_key,sizeof(current_key));return 1;}
 static unsigned flushes,deny_budget;
 void xb_gpu_flush(void){flushes++;}

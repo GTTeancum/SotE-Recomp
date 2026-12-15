@@ -18,6 +18,12 @@ void sote_sanitize_global_frame_delta(uint8_t* rdram) {
     union {double value;uint64_t bits;} delta;
     delta.bits=LD((int32_t)0x8018E998,0);
     delta.value=sote_sanitize_frame_delta(delta.value);
+    /* Stage transfers (result 7) run their own timed fade at 80027314.
+       The player update stops once DD2D0 becomes 20, so its usual delta
+       repair no longer runs. Never subtract a reset sentinel or zero from
+       this countdown. Keep the clock control slot and pause state intact. */
+    if(delta.value<=0 && MEM_W(0,(int32_t)0x800DD2B0)==7 &&
+       MEM_W(0,(int32_t)0x800DD2BC)!=1)delta.value=1.0/60.0;
     SD(delta.bits,0,(int32_t)0x8018E998);
 }
 /* VI register state retained for the forthcoming native scanout/renderer.

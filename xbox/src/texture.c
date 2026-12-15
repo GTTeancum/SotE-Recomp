@@ -84,20 +84,15 @@ uint32_t xb_texture_generation;
 int xb_texture_track_sources=1;
 static unsigned image_address,image_width,image_size,image_format;
 static uint8_t* texture_rdram;
-static unsigned palette_sources[512];
+static unsigned palette_sources[512],rice_palette_sources[512];
 /* A LOAD describes one source, even when it overwrites all 512 TMEM words.
    Keep the descriptor once and a handle on each affected word. Reclaim only
    descriptors no live word references, including partially overwritten loads. */
-typedef struct {
-    uint32_t address;
-    uint16_t width,uls,ult;
-    uint8_t fmt,siz,type;
-} texture_source;
-static texture_source sources[1024];
+static xb_texture_source sources[1024];
 static uint16_t word_source[512], free_sources[1023];
 static unsigned next_source=1, free_count;
 
-static unsigned remember_source(unsigned left,unsigned top,int block) {
+static unsigned remember_source(unsigned left,unsigned top,unsigned right,unsigned bottom,const xb_tile* tile,int block) {
     unsigned id;
     if(next_source<1024)id=next_source++;
     else {
@@ -108,7 +103,7 @@ static unsigned remember_source(unsigned left,unsigned top,int block) {
         }
         id=free_sources[--free_count];
     }
-    sources[id]=(texture_source){image_address,image_width,left,top,image_format,image_size,block};
+    sources[id]=(xb_texture_source){image_address,image_width,left,top,right,bottom,image_format,image_size,block,tile->size,tile->mask_s,tile->mask_t};
     return id;
 }
 unsigned xb_texture_scene(void) {
@@ -120,12 +115,21 @@ int xb_texture_slot_key(unsigned tile,unsigned tlut,unsigned w,unsigned h,uint32
     if(tile>=8 || !texture_rdram)return 0;
     xb_tile* t=&xb_tiles[tile];unsigned i=t->tmem&511;
     if(!word_source[i])return 0;
-    const texture_source* src=&sources[word_source[i]];
+    const xb_texture_source* src=&sources[word_source[i]];
     unsigned event=xb_texture_scene();
     unsigned values[17]={event,src->address,w,h,t->format,t->size,t->line,t->tmem,t->palette,
         tlut<<14,src->width,src->uls,src->ult,src->fmt,src->siz,
         src->type,(t->format==2)?palette_sources[256+(t->size==0?t->palette*16:0)]:0};
     __builtin_memcpy_inline(key,values,sizeof(values));return 1;
+}
+void xb_texture_rice_names(unsigned tile,unsigned tlut,uint64_t names[2]) {
+    names[0]=names[1]=0;
+    if(tile>=8 || !texture_rdram)return;
+    const xb_tile* t=&xb_tiles[tile];
+    unsigned id=word_source[t->tmem&511];
+    if(!id)return;
+    unsigned palette=rice_palette_sources[256+(t->size==0?t->palette*16:0)];
+    xb_rice_names(texture_rdram,t,&sources[id],tlut,palette,names);
 }
 volatile struct {uint32_t images,loads,texels,format,size;} sote_texture_status;
 static uint8_t source(uint8_t* ram,unsigned address) {
@@ -177,7 +181,7 @@ int xb_texture_command(uint8_t* ram,uint32_t w0,uint32_t w1) {
     xb_rdram_offset(start,(rows-1)*stride+words*(palette?2:8),XB_RDRAM_VIDEO);
     unsigned mask=rgba32?2047:4095,advance=rgba32?4:8;
     unsigned tm_stride=t->line<<(palette?5:3),dst_row=(t->tmem<<3)&mask;
-    unsigned source_id=xb_texture_track_sources&&!palette?remember_source(left,top,block):0;
+    unsigned source_id=xb_texture_track_sources&&!palette?remember_source(left,top,right,bottom,t,block):0;
     if(block && !rgba32 && !tm_stride && !(start&3)){
         /* Normal RDP LOADBLOCK of contiguous words. DXT bit 11 selects the
            two 32-bit lanes after each 64-bit transfer, including TMEM wrap. */
@@ -194,7 +198,7 @@ int xb_texture_command(uint8_t* ram,uint32_t w0,uint32_t w1) {
         unsigned src=start+row*stride,dst=dst_row,swap=(row&1)*4,dxt=0;
         for(unsigned i=0;i<words;i++) {
             load_word(ram,src,dst,swap,rgba32,palette);
-            if(palette && xb_texture_track_sources)palette_sources[(dst&4095)>>3]=image_address;
+            if(palette && xb_texture_track_sources){palette_sources[(dst&4095)>>3]=image_address;rice_palette_sources[(dst&4095)>>3]=start;}
             if(source_id)word_source[dst>>3]=source_id;
             if(block){dxt+=bottom;while(dxt>=2048){dst=(dst+tm_stride)&mask;dxt-=2048;swap^=4;}}
             src+=palette?2:8;dst=(dst+advance)&mask;

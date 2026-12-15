@@ -23,6 +23,19 @@ The XBE uses the title **Star Wars: Shadows of the Empire** and homebrew title I
 
 The Windows and Linux NXDK builds embed the title information and the 128-pixel title and 64-pixel save icons after linking. The XPR resources were built from the repository's game icon using the [Perfect Dark X dashboard asset procedure](https://github.com/GTTeancum/Perfect-Dark-X/blob/46aa1ed530008060a0ee6a0b90d47590b5f400ed/NXDK_ICON.MD).
 
+The prep tool accepts an optional desktop `Sdata` folder. It copies the original
+`.SAN` movies and `.WAV` voices to `Sdata` and the `.ogg` tracks and cue map to `Sdata/MUSIC` beside
+the XBE. The Xbox streams the media from disk. In Options, set **Cutscenes**
+to **PC** for the PC films. A fresh install defaults to PC. An existing Xbox
+settings record can still select N64. A or Start skips the current film. Music follows
+the game's music commands and volume setting. An absent replacement uses the
+native cue. Keep the media in your private installation.
+
+Voice playback follows the PC communicator, radio and harpoon mappings.
+Keep the original WAV filenames. Press **LT + RT + Back + Black** together
+on the active physical controller to return to the dashboard. This also works
+during movie playback and uses the physical buttons regardless of bindings.
+
 Transfer the prepared `SotE` folder to your Xbox games directory and launch `default.xbe`.
 
 From `C:\Programming\GitHub\!!ARCHIVED\N64Recomp`:
@@ -73,7 +86,27 @@ exhausted. These runs cannot establish visual correctness. With
 `--after-input-seconds`, gameplay FPS is reported only for a sufficiently long
 window without observed loading, dialogue, pause, scene changes or life loss.
 
-## Current progress and limits
+## Original Xbox media checks
+
+A hardware run at 720p played all 17 installed SAN movies. The display selected
+10,819 of 10,819 submitted frames. The largest frame-start delay was 3 ms.
+All 15,996,326 decoded stereo frames reached the movie mixer. The PCM hash for
+each film matched the PC decoder. The video output palette returned to visible
+during playback, including when the game requested black during a load.
+
+A separate run jumped between ten levels with music and effects enabled.
+There were no music or movie mixer underruns and no AC97 halts. Forced loads
+can interrupt the native effects producer. The mixer smooths those edges over
+up to 64 native samples. These checks cover console output buffers. External
+capture and listening, every story transition and full campaigns remain
+unverified.
+
+For a diagnostic sweep, enable PC movies and use `movie_test_mask=1ffff`
+and `capture_scenes=0` in the hardware test configuration. Check
+`sote_movie_results`, `sote_movie_scanout` and `sote_vi_palette_checks`
+together. Keep screenshot writes out of timing runs.
+
+## Earlier XEMU and bootstrap checks
 
 - NXDK produces a 32-bit Pentium III XBE with 1,098 original resident routines.
   Indirect lookup uses their original addresses; missing overlays and services
@@ -114,9 +147,8 @@ window without observed loading, dialogue, pause, scene changes or life loss.
   This is a microcode test, not verification of audible game music/effects.
 - SDL's native Xbox AC97 backend opens the game's 22,050 Hz stream and runs its
   callback, with conversion to hardware 48 kHz. Two AI DMA slots, endian
-  conversion and completion events are implemented; actual game samples and
-  audible output remain unverified. Native music stays active while optional
-  OGG and PC voice replacement backends remain unfinished.
+  conversion and completion events are implemented. Native music stays
+  active for unmapped cues.
 - Evidence: `build/xbox/xemu/result.json`, linker map and source manifest.
   Failed runs retain the exact unresolved service and current target counters.
 

@@ -52,6 +52,7 @@ static uint16_t resident_hint[4096];
 volatile uint32_t sote_hd_status[16]; /* enabled,source count,lookups,matches,hits,misses,failures,resident,bytes read,last asset,last context,shorter mip chain,hash count,hash lookups,hash matches,budget denial */
 volatile uint32_t sote_hd_last_key[17];
 volatile uint32_t sote_hd_last_hash[2];
+volatile uint32_t sote_rice_hits[3]; /* exact, texels only, last matched asset */
 /* Bounded diagnostic history: scene, immutable asset ID, bytes, cache hit.
    Publication counter advances only after the complete record is written. */
 volatile uint32_t sote_hd_trace[128][4],sote_hd_trace_count;
@@ -615,8 +616,26 @@ static int lookup_texture(unsigned tile,unsigned tlut,unsigned width,unsigned he
         sote_hd_status[13]++;
         const digest_entry* e=content_match(&xb_tiles[tile],tlut,width,height);
         sote_hd_last_hash[0]=(uint32_t)e->digest;sote_hd_last_hash[1]=(uint32_t)(e->digest>>32);
-        if(e->match){
-            __builtin_memcpy_inline(&hash_result.asset,&e->match->asset,5*sizeof(uint32_t));
+        const hash_record* match=e->match;
+        if(!match && has_key) {
+            /* A load or tile edit advances generation; hash the RDRAM source
+               once per tile in that generation, including negative results. */
+            static struct {unsigned gen,tlut;const hash_record* match;} cached[8];
+            if(cached[tile].gen!=xb_texture_generation || cached[tile].tlut!=tlut) {
+                uint64_t names[2];xb_texture_rice_names(tile,tlut,names);
+                const hash_record* found=names[0]?find_digest(names[0]):NULL;
+                if(found)sote_rice_hits[0]++;
+                else if(names[1]){
+                    found=find_digest(names[1]);
+                    if(found)sote_rice_hits[1]++;
+                }
+                if(found)sote_rice_hits[2]=found->asset;
+                cached[tile].gen=xb_texture_generation;cached[tile].tlut=tlut;cached[tile].match=found;
+            }
+            match=cached[tile].match;
+        }
+        if(match){
+            __builtin_memcpy_inline(&hash_result.asset,&match->asset,5*sizeof(uint32_t));
             r=&hash_result;sote_hd_status[14]++;
         }
     }

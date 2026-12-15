@@ -13,7 +13,11 @@
 #include "texture.h"
 
 int xb_hardware_test;
-unsigned xb_audio_replay_poll;
+static unsigned capture_scenes=1,capture_muzzle;
+volatile uint32_t sote_muzzle_corrections;
+void xb_hardware_muzzle_corrected(void){if(xb_hardware_test)sote_muzzle_corrections++;}
+
+unsigned xb_audio_replay_poll,xb_capture_movie_frame,xb_movie_test_mask,xb_audio_witness;
 unsigned xb_trace_preview_tiles;
 static struct {float x,y;uint32_t key[17];int asset;} preview_tiles[64];
 static unsigned tile_count;
@@ -151,6 +155,11 @@ void xb_hardware_test_init(void) {
     while(fgets(line,sizeof(line),flag)){
         unsigned n;
         if(sscanf(line,"trace_preview_tiles=%u",&n)==1)xb_trace_preview_tiles=n==1;
+        if(sscanf(line,"capture_scenes=%u",&n)==1)capture_scenes=n!=0;
+        if(sscanf(line,"capture_muzzle=%u",&n)==1)capture_muzzle=n==1;
+        if(sscanf(line,"audio_witness=%u",&n)==1)xb_audio_witness=n==1;
+        if(sscanf(line,"movie_test_mask=%x",&n)==1)xb_movie_test_mask=n;
+        if(sscanf(line,"capture_movie_frame=%u",&n)==1)xb_capture_movie_frame=n;
         if(sscanf(line,"capture_poll=%u",&n)==1 && n && n<=100000 &&
            capture_count<16 && (!capture_count || n>capture_polls[capture_count-1]))
             capture_polls[capture_count++]=n;
@@ -260,7 +269,7 @@ uint32_t xb_hardware_rgb_hash(void) {
     }
     return hash;
 }
-static int capture_frame(unsigned event,unsigned step) {
+static int capture_frame(unsigned event,unsigned step,const volatile void* buffer) {
     char name[40];
     snprintf(name,sizeof(name),"D:\\event%02u.ppm",event);
     FILE* f=fopen(name,"wb");
@@ -270,7 +279,7 @@ static int capture_frame(unsigned event,unsigned step) {
     unsigned char row[1280*3];
     if(width>1280 || (width&1) || (height&1)){fclose(f);return 0;}
     while(pb_busy())Sleep(0);
-    const volatile unsigned char* src=(const volatile unsigned char*)pb_back_buffer();
+    const volatile unsigned char* src=buffer;
     fprintf(f,"P6\n%u %u\n255\n",width/step,height/step);
     int ok=1;
     for(unsigned y=0;y<height && ok;y+=step){
@@ -288,14 +297,16 @@ static int capture_frame(unsigned event,unsigned step) {
     }
     return fclose(f)==0 && ok;
 }
-int xb_hardware_capture(unsigned event) {return capture_frame(event,2);}
+int xb_hardware_capture(unsigned event) {return capture_frame(event,2,pb_back_buffer());}
+void xb_hardware_movie_scanout(const void* front) {capture_frame(120,2,front);}
 void xb_hardware_frame(uint8_t* rdram,unsigned frame) {
     static unsigned next_poll,images;
     unsigned poll=sote_input_status[0];
+    if(capture_muzzle && sote_muzzle_corrections){capture_muzzle=0;xb_hardware_capture(121);}
     if(capture_next<capture_count && poll>=capture_polls[capture_next]){
         unsigned id=100+capture_next++;
         if(xb_trace_preview_tiles)write_preview_tiles(id);
-        xb_hardware_note(capture_frame(id,1)?"capture":"capture-failed",id);
+        xb_hardware_note(capture_frame(id,1,pb_back_buffer())?"capture":"capture-failed",id);
     }
     tile_count=0;
     if(timestamps && poll>=time_first && poll<=time_last && time_count<time_capacity){
@@ -354,7 +365,7 @@ void xb_hardware_frame(uint8_t* rdram,unsigned frame) {
         FILE* f=fopen("D:\\hardware.csv","a");
         if(f){write_sample(f,&row);fclose(f);}
     }
-    if(event>0 && event<31 && target==event && poll-sote_scene_fixture_status[3]>=275 &&
+    if(capture_scenes && event>0 && event<31 && target==event && poll-sote_scene_fixture_status[3]>=275 &&
        paused!=1 && comm!=1 && !(images&(1u<<event)) && xb_hardware_capture(event)){
         images|=1u<<event;xb_hardware_note("capture",event);
     }

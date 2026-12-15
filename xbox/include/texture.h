@@ -24,3 +24,17 @@ void xb_texture_memory_selftest(void);
 
 unsigned xb_texture_scene(void);
 int xb_texture_slot_key(unsigned tile,unsigned tlut,unsigned w,unsigned h,uint32_t key[17]);
+void xb_texture_rice_names(unsigned tile,unsigned tlut,uint64_t names[2]);
+typedef struct {
+    uint32_t address;
+    uint16_t width,uls,ult,lrs,lrt;
+    uint8_t fmt,siz,type,load_size,mask_s,mask_t;
+} xb_texture_source;
+#ifdef __cplusplus
+extern "C" {
+#endif
+void xb_rice_names(const uint8_t* ram,const xb_tile* tile,const xb_texture_source* source,
+                   unsigned tlut,unsigned palette,uint64_t names[2]);
+#ifdef __cplusplus
+}
+#endif

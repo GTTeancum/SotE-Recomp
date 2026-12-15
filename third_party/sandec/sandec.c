@@ -9,7 +9,7 @@
  * SPDX-License-Identifier: LGPL-2.1-only
  */
 
-#include <memory.h>
+#include <string.h>
 #include <stdlib.h>
 #include "sandec.h"
 

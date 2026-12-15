@@ -10,6 +10,7 @@
 #include "funcs.h"
 #include "rom_identity.h"
 #include "rom_io.h"
+#include "effects.h"
 #include "console_budget.h"
 #include "asset_file.h"
 #include "menu_settings.h"
@@ -17,6 +18,7 @@
 #include "aspect_xbox.h"
 #include "multiply_vectors.h"
 #include "runtime.h"
+#include "media_playback.h"
 #include "hardware_test.h"
 
 /* Read-only emulator telemetry. Stage 7 is an unresolved entry, NOT gameplay. */
@@ -147,7 +149,9 @@ static DWORD WINAPI vi_run(LPVOID unused) {
     (void)unused;
     for(;;) {
         xb_video_wait_vblank();
-        xb_display_vi_blank(vi_black);
+        /* A SAN can start while the retail VI is deliberately black during
+           loading. The DAC belongs to the movie until playback hands back. */
+        xb_display_vi_blank(vi_black && !xb_movie_playing);
         sote_xbox_status.vi_ticks++;
         xb_services_vblank();
     }
@@ -170,6 +174,7 @@ void osCreatePiManager_recomp(uint8_t* rdram,recomp_context* ctx) {
     sote_xbox_status.pi_queue=(uint32_t)ctx->r5;
 }
 int main(void) {
+    xb_media_lock_init();
     xb_hardware_test_init();
     xb_budget_init();
     xb_asset_io_init();
@@ -230,6 +235,7 @@ int main(void) {
     if((~crc!=0xE8727549u && ~crc!=0x3929AAE9u) || xb_rom_raw(0x1F30,header,sizeof(header)) || memcmp(header,"Ogre",4)) {
         xb_rom_close();fail(4);
     }
+    xb_effects_init();
     uint32_t start=be32(header+8),end=be32(header+12);
     if(start<=0x1F30||end<=start||end>XB_ROM_BYTES||end-start>0x500000){xb_rom_close();fail(4);}
     /* IPL3 also loads the tables between the boot code and compressed image.

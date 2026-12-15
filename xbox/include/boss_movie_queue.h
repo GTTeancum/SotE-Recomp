@@ -6,10 +6,8 @@ extern "C" {
 #endif
 enum { XB_BOSS_MOVIE_GALL=1u, XB_BOSS_MOVIE_PALACE=2u };
 typedef struct { uint32_t movie, event, actor; } xb_boss_movie_cue;
-/* Future Xbox movie integration configures the user option and usable assets.
- * Availability must mean a functioning backend AND the corresponding asset.
- * Call configuration/take on the game thread. No playback backend exists here.
- */
+/* Configure the saved user preference and installed boss films. Take a cue
+ * on the guest thread before advancing its native encounter. */
 void xb_boss_movies_configure(int enabled,uint32_t available_mask);
 void xb_boss_movies_set_enabled(int enabled);
 void xb_boss_movies_set_available(uint32_t available_mask);

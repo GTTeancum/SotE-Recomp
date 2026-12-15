@@ -5,6 +5,7 @@ import queue
 import shutil
 import tempfile
 import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -17,7 +18,7 @@ ROM_HASHES = {
 }
 
 
-def prepare(xbe, rom, textures, parent, progress):
+def prepare(xbe, rom, textures, parent, progress, media=None):
     output = parent / "SotE"
     if output.exists():
         raise ValueError(f"Choose a destination without an existing SotE folder.\n{output}")
@@ -27,6 +28,13 @@ def prepare(xbe, rom, textures, parent, progress):
         raise ValueError("Choose your ROM and an existing destination folder.")
     if textures and not (textures / "SotE_AI_Upscale").is_dir():
         raise ValueError("Choose the desktop textures folder containing SotE_AI_Upscale and SotE_V1_HD.")
+    source = media or xbe.parent / "Sdata"
+    movies = sorted(source.glob("*.SAN")) if source.is_dir() else []
+    voices = sorted(source.glob("*.WAV")) if source.is_dir() else []
+    music = source / "MUSIC"
+    tracks = sorted(music.glob("*.ogg")) if music.is_dir() else []
+    if media and not (movies or voices or tracks):
+        raise ValueError("Choose the PC Sdata folder containing SAN movies, WAV voices or MUSIC tracks.")
     with tempfile.TemporaryDirectory(prefix=".sote-prep-", dir=parent) as temp:
         stage = Path(temp) / "SotE"
         stage.mkdir()
@@ -46,7 +54,27 @@ def prepare(xbe, rom, textures, parent, progress):
             pack.mkdir()
             for name in ("textures.xhb", "index.bin", "hash_index.bin"):
                 shutil.copyfile(existing / name, pack / name)
-        stage.rename(output)
+        if movies or voices or tracks:
+            progress("Copying PC cutscenes, voices and music…")
+            data = stage / "Sdata"
+            data.mkdir()
+            for asset in movies + voices:
+                shutil.copyfile(asset, data / asset.name)
+            if tracks:
+                (data / "MUSIC").mkdir()
+                mapping = music / "n64_music_map.tsv"
+                for track in tracks + ([mapping] if mapping.is_file() else []):
+                    shutil.copyfile(track, data / "MUSIC" / track.name)
+        # Windows can briefly hold a newly copied file open for scanning.
+        # Retry the final rename only, never merge into an existing install.
+        for attempt in range(6):
+            try:
+                stage.rename(output)
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32) or output.exists() or attempt == 5:
+                    raise
+                time.sleep(0.05 * 2**attempt)
     return output
 
 
@@ -78,13 +106,14 @@ def main():
     field("Xbox executable", lambda: filedialog.askopenfilename(filetypes=[("Xbox build", "default.xbe")]))
     field("USA revision 1.2 ROM", lambda: filedialog.askopenfilename(filetypes=[("Big-endian ROM", "*.z64")]))
     field("Desktop textures folder (optional)", filedialog.askdirectory)
+    field("PC Sdata folder for movies, voices and music (optional)", filedialog.askdirectory)
     field("Destination for the new SotE folder", filedialog.askdirectory)
     status = tk.StringVar(value="Leave textures blank to use the pack included with your Xbox build, if present.")
-    ttk.Label(frame, textvariable=status, wraplength=480).grid(row=8, columnspan=2, sticky="w")
+    ttk.Label(frame, textvariable=status, wraplength=480).grid(row=10, columnspan=2, sticky="w")
     events = queue.Queue()
 
     def start():
-        xbe, rom, textures, parent = (v.get().strip() for v in fields)
+        xbe, rom, textures, media, parent = (v.get().strip() for v in fields)
         if not all((xbe, rom, parent)):
             messagebox.showerror("Missing selection", "Choose the Xbox executable, ROM and destination.")
             return
@@ -94,7 +123,8 @@ def main():
         def worker():
             try:
                 result = prepare(Path(xbe), Path(rom), Path(textures) if textures else None,
-                                 Path(parent), lambda msg: events.put(("progress", msg)))
+                                 Path(parent), lambda msg: events.put(("progress", msg)),
+                                 Path(media) if media else None)
                 events.put(("done", str(result)))
             except Exception as exc:
                 events.put(("error", str(exc)))
@@ -120,7 +150,7 @@ def main():
         root.after(100, poll)
 
     button = ttk.Button(frame, text="Prepare Xbox folder", command=start)
-    button.grid(row=9, columnspan=2, sticky="e", pady=(12, 0))
+    button.grid(row=11, columnspan=2, sticky="e", pady=(12, 0))
     controls.append(button)
     root.mainloop()
 

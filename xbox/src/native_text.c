@@ -1,15 +1,16 @@
 #include "recomp_hooks.h"
 #include "runtime.h"
+#include "media_playback.h"
 #include <string.h>
 /* Original glyph/sprite display lists; Xbox menu canvas selectively replaces
    menu labels only. Communicators and in-game text remain native. */
 volatile struct {uint32_t text,glyphs,hidden,slot;int32_t x;} sote_text_status;
-/* Retained native communicator observations. The PC voice backend is pending;
-   recording a cue here must not be counted as having played its voice. */
+/* Record lookups for diagnostics but trigger speech only on draws. */
 volatile struct {uint32_t draws,source,slot,text,position,color,key,caller,lookups;} sote_communicator_status;
 void sote_note_droid_text_buffer_draw(uint8_t* rdram,uint32_t source,uint32_t slot,
     uint32_t text,uint32_t position,uint32_t color) {
-    (void)rdram;sote_communicator_status.draws++;sote_communicator_status.source=source;
+    xb_speech_draw(rdram,text,slot);
+    sote_communicator_status.draws++;sote_communicator_status.source=source;
     sote_communicator_status.slot=slot;sote_communicator_status.text=text;
     sote_communicator_status.position=position;sote_communicator_status.color=color;
 }
@@ -18,6 +19,7 @@ void sote_note_message_lookup(uint8_t* rdram,uint32_t key,uint32_t text,uint32_t
     sote_communicator_status.caller=caller;sote_communicator_status.lookups++;
 }
 void sote_hide_communicator_slot(uint32_t slot,int32_t x) {
+    if(x==-1000)xb_speech_hide(slot);
     sote_text_status.hidden++;sote_text_status.slot=slot;sote_text_status.x=x;
 }
 void sote_native_text_begin(uint8_t* rdram,uint32_t text) {

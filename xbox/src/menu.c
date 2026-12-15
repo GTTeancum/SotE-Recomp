@@ -121,10 +121,10 @@ static int pc_options_input(uint8_t* rdram,uint16_t* buttons,uint16_t pressed) {
 static int menu_sound_pending;
 void sote_menu_sound_frame(uint8_t* rdram,void* context) {
     if(!menu_sound_pending)return;
-    menu_sound_pending=0;
     recomp_context caller=*(recomp_context*)context;
     unsigned sp=((unsigned)caller.r29-0x100u)&~15u;
     if(sp<0x80002000u || sp>0x803fff00u)return;
+    menu_sound_pending=0;
     for(unsigned id=0x63;id<=0x65;id+=2){
         recomp_context sound=caller;
         sound.f_odd=sound.mips3_float_mode?&sound.f1.u32l:&sound.f0.u32h;

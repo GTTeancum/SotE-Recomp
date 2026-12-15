@@ -52,6 +52,58 @@ for name in sorted(selected):
     address=re.search(r'// 0x([0-9A-Fa-f]{8}):',body)[1]
     traced.append(body.replace('{','{\n    xb_trace(0x'+address+'u);',1))
 retail_source=''.join(traced)
+# Service the sound manager once per VI instead of batching three VIs.
+# Keep the original allocations and AI FIFO accounting. Only the synthesis
+# target and floor change, both in units of 16 stereo sample frames.
+def audio_instruction(pc, old, new):
+    global retail_source
+    pattern = r'// 0x' + pc + r':[^\n]+\n(?:    (?:CHECK_FR|NAN_CHECK)[^\n]*\n)*    ' + re.escape(old)
+    match = re.search(pattern, retail_source)
+    if not match or retail_source.count(match[0]) != 1:
+        raise ValueError(f'Unexpected audio instruction at {pc}')
+    retail_source = retail_source.replace(match[0], match[0][:-len(old)] + new)
+
+for pc in ('80011FE4', '80012084'):
+    audio_instruction(pc, 'ctx->r1 = 0 | 0XBEB6;', 'ctx->r1 = XB_SOUND_PERIOD_US;')
+audio_instruction('80012054', 'ctx->r13 = ADD32(ctx->r9, 0X5F5B);',
+                  'ctx->r13 = ADD32(ctx->r9, XB_SOUND_RETRY_US);')
+audio_instruction('80012058', 'ctx->r1 = ctx->r13 < 0X5F5B ? 1 : 0;',
+                  'ctx->r1 = ctx->r13 < XB_SOUND_RETRY_US ? 1 : 0;')
+audio_instruction('80006310', 'ctx->r14 = MEM_W(ctx->r14, -0X10B8);',
+                  'ctx->r14 = xb_sound_target(MEM_W(ctx->r14, -0X10B8));')
+audio_instruction('80006320', 'ctx->r9 = ADD32(ctx->r8, 0X60);',
+                  'ctx->r9 = ADD32(ctx->r8, XB_SOUND_MARGIN);')
+audio_instruction('8000632C', 'ctx->r3 = MEM_W(ctx->r3, -0X10BC);',
+                  'ctx->r3 = xb_sound_target(MEM_W(ctx->r3, -0X10BC) + 16) - 16;')
+# The slot release ramp uses the game frame delta on each manager tick.
+# Preserve its duration at the faster service rate.
+audio_instruction('8000699C', 'ctx->f0.d = MUL_D(ctx->f4.d, ctx->f6.d);',
+                  'ctx->f0.d = MUL_D(ctx->f4.d, ctx->f6.d) / XB_SOUND_SUBDIVISIONS;')
+retail_source = '#include "audio_queue.h"\n' + retail_source
+# Intercept the two effect calls after their delay slots have written pan
+# and continuous. Leave the third caller (music at 80007414) untouched.
+retail_source = '#include "effects.h"\n' + retail_source
+for pc in ('8000739C', '800077B8'):
+    call = 'func_80007128(rdram, ctx);'
+    pattern = r'// 0x' + pc + r': jal +0x80007128\n[^\n]+\n[^\n]+\n    ' + re.escape(call)
+    match = re.search(pattern, retail_source)
+    if not match or retail_source.count(match[0]) != 1:
+        raise ValueError(f'Unexpected effect call at {pc}')
+    source = 'XB_EFFECT_LOCAL' if pc == '8000739C' else 'XB_EFFECT_WORLD'
+    guard = (f'if (!xb_effect_request({source}, ctx->r5, ctx->r4, ctx->r6, ctx->r7, '
+             'MEM_W(0X10, ctx->r29), MEM_W(0X14, ctx->r29), '
+             'MEM_W(0, (int32_t)0x8018E9B0)))\n        ')
+    retail_source = retail_source.replace(match[0], match[0][:-len(call)] + guard + call)
+# The manager's frame counter, one-frame grace period and gain decrement
+# still govern sustained effects. Starting them never waits for this tick.
+audio_instruction('80006918', 'ctx->r29 = ADD32(ctx->r29, -0X38);',
+                  """{
+        fpr scale = {.u64 = LD(0, (int32_t)0x800E8B40)};
+        fpr elapsed = {.u64 = LD(0, (int32_t)0x8018E998)};
+        xb_effects_tick(MEM_W(0, (int32_t)0x8018E9B0),
+                        scale.d * elapsed.d / XB_SOUND_SUBDIVISIONS);
+    }
+    ctx->r29 = ADD32(ctx->r29, -0X38);""")
 # Xbox-only display correction; do not overwrite a guest string allocation.
 anchor='sote_native_text_begin(rdram, (uint32_t)ctx->r5);'
 assert retail_source.count(anchor)==1
@@ -108,6 +160,10 @@ for name in ('modern_controls','modern_aim'):
         anchor='if (!address(projectile,0xb0)) return;'
         assert source.count(anchor)==1
         source='#include "hardware_test.h"\n'+source.replace(anchor,anchor+'\n    xb_hardware_player_shot(shooter);')
+        muzzle='write(ram,projectile+0x50,start);'
+        assert source.count(muzzle)==1
+        source=source.replace(muzzle,'{ '+muzzle+' xb_hardware_muzzle_corrected(); }')
+
     (OUT/f'{name}_xbox.cpp').write_text(source)
 implemented=set(re.findall(r'\b(?:void|int|uint32_t|double)\s+(\w+)\s*\([^;{}]*\)\s*\{',native))
 imports=sorted(set(re.findall(r'\b(\w+_recomp)\(rdram, ctx\)',retail_source))-selected-implemented)

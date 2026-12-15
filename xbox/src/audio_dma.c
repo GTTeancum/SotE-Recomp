@@ -15,6 +15,9 @@
 // lib/hal/audio.c, retaining its MIT attribution (licenses/nxdk-audio-MIT.txt).
 
 #include <string.h>
+#include "media_playback.h"
+#include "effects.h"
+#include "audio_queue.h"
 #include <stdbool.h>
 #include <hal/audio.h>
 #include <xboxkrnl/xboxkrnl.h>
@@ -50,6 +53,38 @@ static int lock_initialized;
 static int descriptor_pages_locked;
 volatile uint32_t sote_dma_status[8]; /* polls, queued, consumed, halts, CIV, LVI, SR, pending */
 
+/* An attack is credited only after hardware has passed its descriptor.
+   Completion includes the rest of that block and polling delay. It is an
+   upper bound on the first sample at AC97, not a speaker timestamp. */
+static xb_effect_attacks attacks[32];
+
+/* SDL still owns three buffers. Keep the newest block in cached RAM until
+   CIV advances. This lets effects arriving during the next 256 frames
+   join that block without ever modifying a descriptor owned by AC97. */
+_Static_assert(XB_DMA_BLOCKS == 3, "one staged block behind two AC97 descriptors");
+static struct {
+    int16_t pcm[2*XB_DMA_FRAMES];
+    unsigned char *dma;
+} staged;
+static unsigned full_queue_blocks;
+volatile uint32_t sote_effect_delivery[6]; /* all count/last/max ms, then all local effects */
+
+static void complete_attacks(unsigned index) {
+    const xb_effect_attacks *a = &attacks[index];
+    if (!a->count) return;
+    uint32_t now = GetTickCount();
+    uint32_t age = now-a->start;
+    sote_effect_delivery[0] += a->count;
+    sote_effect_delivery[1] = age;
+    if (age>sote_effect_delivery[2]) sote_effect_delivery[2] = age;
+    if (a->local_count) {
+        age = now-a->local_start;
+        sote_effect_delivery[3] += a->local_count;
+        sote_effect_delivery[4] = age;
+        if (age>sote_effect_delivery[5]) sote_effect_delivery[5] = age;
+    }
+}
+
 // global reference to the ac97 device
 /* AC97 receives one physical address for each 32-entry descriptor ring.
    Keep both rings within a single page so virtual page crossings cannot
@@ -68,6 +103,8 @@ void XDumpAudioStatus(void)
 	}
 }
 
+void xb_media_lock_init(void) { InitializeCriticalSection(&dma_lock);lock_initialized=1; }
+
 // Initialises the audio subsystem.  This *must* be done before
 // audio will work.  You can pass NULL as the callback, but if you
 // do that, it is your responsibility to keep feeding the data to
@@ -78,7 +115,6 @@ void XDumpAudioStatus(void)
 // are 16 bits, 2 channels (stereo)
 void XAudioInit(int sampleSizeInBits, int numChannels, XAudioCallback callback, void *data)
 {
-	if(!lock_initialized){InitializeCriticalSection(&dma_lock);lock_initialized=1;}
 	EnterCriticalSection(&dma_lock);
 	AC97_DEVICE * pac97device = &ac97Device;
 
@@ -149,6 +185,9 @@ void XAudioInit(int sampleSizeInBits, int numChannels, XAudioCallback callback, 
 	// reset buffer status
 	analogBufferCount = 0;
 	nextCompletion = 0;
+    staged.dma = NULL;
+    full_queue_blocks = 0;
+	xb_block_attacks = (xb_effect_attacks){0};
 	LeaveCriticalSection(&dma_lock);
 }
 
@@ -175,9 +214,11 @@ void XAudioPause(void)
 // should call this method.  If you are providing the samples manually,
 // you need to make sure you call this function often enough so the
 // chip doesn't run out of data
-void XAudioProvideSamples(unsigned char *buffer, unsigned short bufferLength, int isFinal)
+void xb_media_lock(void) { EnterCriticalSection(&dma_lock); }
+void xb_media_unlock(void) { LeaveCriticalSection(&dma_lock); }
+
+static void publish_locked(unsigned char *buffer, unsigned short bufferLength, int isFinal)
 {
-	EnterCriticalSection(&dma_lock);
 	AC97_DEVICE *pac97device = &ac97Device;
 	volatile unsigned char *pb = (unsigned char *)pac97device->mmio;
 
@@ -191,6 +232,8 @@ void XAudioProvideSamples(unsigned char *buffer, unsigned short bufferLength, in
 	pac97device->pcmOutDescriptor[pac97device->nextDescriptor].bufferStartAddress    = address;
 	pac97device->pcmOutDescriptor[pac97device->nextDescriptor].bufferLengthInSamples = wordCount;
 	pac97device->pcmOutDescriptor[pac97device->nextDescriptor].bufferControl         = bufferControl;
+	attacks[pac97device->nextDescriptor] = xb_block_attacks;
+	xb_block_attacks = (xb_effect_attacks){0};
 	InterlockedIncrement(&analogBufferCount);
 	sote_dma_status[1]++;
 	__asm__ volatile("sfence" ::: "memory");
@@ -198,7 +241,44 @@ void XAudioProvideSamples(unsigned char *buffer, unsigned short bufferLength, in
 
 	// increment to the next buffer descriptor (rolling around to 0 once you get to 31)
 	pac97device->nextDescriptor = (pac97device->nextDescriptor + 1) % 32;
-	LeaveCriticalSection(&dma_lock);
+}
+
+/* SDL primes the device with silence through the original HAL entry. */
+void XAudioProvideSamples(unsigned char *buffer, unsigned short bufferLength, int isFinal)
+{
+    xb_media_lock();
+    publish_locked(buffer, bufferLength, isFinal);
+    xb_media_unlock();
+}
+
+static void submit_locked(int16_t *samples, unsigned char *dma, unsigned bytes) {
+    if (!xb_movie_playing) xb_effects_mix_locked(samples, bytes/4);
+    unsigned words = bytes/4;
+    void *dst = dma;
+    __asm__ volatile("cld; rep movsl; sfence" : "+S"(samples),"+D"(dst),"+c"(words)::"memory","cc");
+    publish_locked(dma, bytes, 0);
+}
+
+static void flush_staged_locked(void) {
+    if (!staged.dma) return;
+    submit_locked(staged.pcm, staged.dma, sizeof(staged.pcm));
+    staged.dma = NULL;
+}
+
+void xb_submit_output(int16_t *samples, unsigned char *dma, unsigned bytes) {
+    xb_media_lock();
+    /* A device credit normally implies that the staged block has already
+       been published. Preserve FIFO order even on a burst of completions. */
+    flush_staged_locked();
+    xb_media_mix(samples, bytes/4);
+    if (!xb_movie_playing && !full_queue_blocks && analogBufferCount==2 &&
+        bytes==sizeof(staged.pcm)) {
+        memcpy(staged.pcm, samples, bytes);
+        staged.dma = dma;
+    } else {
+        submit_locked(samples, dma, bytes);
+    }
+    xb_media_unlock();
 }
 
 // XEMU can halt at the last descriptor without delivering every completion
@@ -223,6 +303,8 @@ void xb_audio_dma_service(void)
 	sote_dma_status[0]++;sote_dma_status[4]=civ;sote_dma_status[5]=regs[0x115];
 	sote_dma_status[6]=status;sote_dma_status[7]=pending;
 	if(count<=0 || count>pending)goto done;
+	for (LONG i=0; i<count; ++i)
+		complete_attacks((nextCompletion + i) & 31);
 	nextCompletion = (nextCompletion + count) & 31;
 	InterlockedExchangeAdd(&analogBufferCount, -count);
 	sote_dma_status[2]+=count;regs[0x116]=0x1c;
@@ -231,6 +313,12 @@ void xb_audio_dma_service(void)
 		InterlockedIncrement(&recoveredHalts);
 		InterlockedExchangeAdd(&recoveredBuffers, count);
 	}
+    /* A late service pass can consume two descriptors. Restore the full
+       hardware lead until we have seen half a second of regular polls.
+       Only completed descriptors return credits to SDL. */
+    if (count>1 || halted) full_queue_blocks = 48000 / (2*XB_DMA_FRAMES);
+    else if (full_queue_blocks) --full_queue_blocks;
+    flush_staged_locked();
 	while (count-- > 0)
 		device->callback((void *)device, device->callbackData);
 done:

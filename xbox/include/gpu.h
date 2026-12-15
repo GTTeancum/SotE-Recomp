@@ -35,3 +35,4 @@ extern int xb_gpu_verify_unfogged;
 void xb_gpu_hd_prepare_write(void);
 
 void xb_gpu_canvas(const uint32_t* image,unsigned w,unsigned h,uint32_t background,unsigned top,unsigned full_height);
+void xb_gpu_movie(const uint8_t* image,unsigned w,unsigned h,unsigned stride,const uint32_t* pal);

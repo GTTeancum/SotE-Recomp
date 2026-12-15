@@ -937,3 +937,30 @@ void xb_gpu_canvas(const uint32_t* image,unsigned w,unsigned h,uint32_t backgrou
     draw_rectangle(pixels,0,0xffffffff,left,240.0f*top/full_height,right,240.0f*(top+h)/full_height,0,0,w,h,0);
     if(xb_wide_projection)sote_geometry[6]++;
 }
+
+void xb_gpu_movie(const uint8_t* image,unsigned w,unsigned h,unsigned stride,const uint32_t* pal) {
+    unsigned row=(w+15)&~15u;
+    xb_gpu_flush();
+    ensure_linear_upload();
+    linear_range(pixels,row*h,1);
+    uint32_t colors[256];
+    if(pal)for(unsigned i=0;i<256;i++) {
+        unsigned c=pal[i];
+        colors[i]=0xff000000u|((c&255)<<16)|(c&0xff00)|((c>>16)&255);
+    }
+    for(unsigned y=0;y<h;y++) {
+        uint32_t* out=pixels+y*row;
+        const uint8_t* src=image+y*stride;
+        if(pal)for(unsigned x=0;x<w;x++)out[x]=colors[src[x]];
+        else for(unsigned x=0;x<w;x++) {
+            unsigned c=((const uint16_t*)src)[x],r=c>>11,g=(c>>5)&63,b=c&31;
+            out[x]=0xff000000|((r*8+(r>>2))<<16)|((g*4+(g>>4))<<8)|(b*8+(b>>2));
+        }
+    }
+    __asm__ volatile("sfence":::"memory");
+    canvas_owns_rect_slots=1;cached_generation=~0u;
+    width=w;height=h;pitch=row;
+    float ratio=((float)w/h)/(xb_wide_projection?16.f/9.f:4.f/3.f);
+    float half_w=ratio<1?160*ratio:160,half_h=ratio>1?120/ratio:120;
+    draw_rectangle(pixels,0,0xffffffff,160-half_w,120-half_h,160+half_w,120+half_h,0,0,w,h,0);
+}

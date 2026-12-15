@@ -60,13 +60,16 @@ sdl_audio="$NXDK_DIR/lib/sdl/SDL2/src/audio"
 nxdk-cc -O2 -std=gnu11 -DXBOX -D__XBOX__ -Wno-pragma-pack -I"$sdl_audio" -I"$NXDK_DIR/lib/sdl/SDL2/include" -Ixbox/include \
     -c "$out/sdl_audiocvt.c" -o "$out/sdl_audiocvt.obj"
 objects+=("$out/sdl_audiocvt.obj")
-for src in xbox/src/*.c "$out/retail.c" "$out/imports.c"; do
+nxdk-cc -O2 -std=gnu11 -DXBOX -D__XBOX__ -Wno-pragma-pack -Ixbox/include -I"$sdl_audio/xbox" -I"$NXDK_DIR/lib/sdl/SDL2/include" -c "$out/sote_xboxaudio.c" -o "$out/sote_xboxaudio.obj"
+objects+=("$out/sote_xboxaudio.obj")
+"$PYTHON" xbox/tools/voice_table.py > "$out/voice_table.inc"
+for src in third_party/sandec/sandec.c xbox/src/*.c "$out/retail.c" "$out/imports.c"; do
     object="$out/$(basename "${src%.c}").obj"
     nxdk-cc -O2 -std=gnu11 -DSOTE_XBOX -D__XBOX__ -Wno-pragma-pack -fno-strict-aliasing -ffunction-sections -fdata-sections \
         -Ixbox/include -I"$out" -Isrc -I"$NXDK_DIR/lib/sdl/SDL2/include" -c "$src" -o "$object"
     objects+=("$object")
 done
-for src in xbox/src/rsp.cpp xbox/src/modern_platform.cpp src/first_person_blaster.cpp xbox/src/blaster_pose.cpp generated/aspMain.cpp "$out/modern_controls_xbox.cpp" "$out/modern_aim_xbox.cpp"; do
+for src in xbox/src/rice.cpp xbox/src/rsp.cpp xbox/src/modern_platform.cpp src/first_person_blaster.cpp xbox/src/blaster_pose.cpp generated/aspMain.cpp "$out/modern_controls_xbox.cpp" "$out/modern_aim_xbox.cpp"; do
     object="$out/$(basename "${src%.cpp}").obj"
     nxdk-cxx -O2 -std=c++17 -DSOTE_XBOX -D__XBOX__ -fno-exceptions -fno-rtti \
         -ffunction-sections -fdata-sections -Ixbox/include -I"$out" -Isrc \

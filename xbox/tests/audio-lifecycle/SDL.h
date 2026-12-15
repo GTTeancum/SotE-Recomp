@@ -14,3 +14,5 @@ void SDL_Delay(unsigned);
 void SDL_PauseAudioDevice(unsigned,int);
 void SDL_LockAudioDevice(unsigned);
 void SDL_UnlockAudioDevice(unsigned);
+#define SDL_THREAD_PRIORITY_HIGH 2
+static inline int SDL_SetThreadPriority(int priority){(void)priority;return 0;}

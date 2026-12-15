@@ -4,17 +4,20 @@
 extern "C" { int xb_hardware_test; }
 static int movie_enabled;static unsigned movie_available;
 extern "C" void xb_boss_movies_set_enabled(int enabled){movie_enabled=enabled;}
-extern "C" uint32_t xb_boss_movies_available_mask(void){return movie_available;}
+extern "C" int xb_any_movies(void){return movie_available!=0;}
 unsigned fake_ticks=1000;bool fail_write=false;bool active_foot=true;
 extern "C" {volatile uint32_t sote_controls_status[6]{},sote_controls_masks[48]{},sote_bike_status[8]{},sote_outrider_status[3]{},sote_vi_count=100;}
 namespace sote::modern_controls {
 void publish(Input){}
 bool aiming_active(){return active_foot;}
 bool on_foot_active(){return active_foot;}
+bool reticle_visible(){return active_foot;}
+Stick shape_stick(Stick value,float,float){return value;}
 uint16_t map_buttons(uint16_t b){return b;}
 }
 template<class T> void disk(int slot,const T& r){FILE* f=std::fopen(paths[slot],"wb");assert(f);assert(std::fwrite(&r,1,sizeof(r),f)==sizeof(r));std::fclose(f);}
 int main(){
+ paths[0]="settings-test-0.bin";paths[1]="settings-test-1.bin";
  for(auto p:paths)std::remove(p);
  LegacyRecord v1{};v1.magic=0x53435431;v1.generation=7;std::memcpy(v1.values,defaults,sizeof(defaults));v1.values[0]=1;v1.values[2]=210;v1.checksum=hash_bytes(&v1,sizeof(v1)-4);disk(0,v1);
  initialize();assert(modern&&values[2]==210&&generation==7&&xb_hd_textures_preferred()==1);assert(xb_binding_get(0,12)==0xffff);
@@ -46,6 +49,7 @@ int main(){
  buttons=0x40;x=y=0;xb_controller_filter(ram.data(),&buttons,&x,&y,0,0,0,0,0);assert(!(buttons&0x40));
  assert(xb_controls_save());assert(read_record(active,saved)&&saved.bindings[0][12]==0x40);
  assert(!xb_pc_movies_preferred()&&!xb_pc_movies_available());xb_pc_movies_toggle();assert(xb_pc_movies_preferred()&&movie_enabled&&!xb_pc_movies_available());
+ movie_available=1;assert(xb_pc_movies_available());
  assert(xb_controls_save());assert(read_record(active,saved)&&saved.pc_movies==1);
  initialized=false;pc_movies_preference=0;movie_enabled=0;initialize();assert(xb_pc_movies_preferred()&&movie_enabled);
  Version3 v3{};v3.magic=0x53435433;v3.generation=99;std::memcpy(v3.values,defaults,sizeof(defaults));std::memcpy(v3.extras,extra_defaults,sizeof(extra_defaults));std::memset(v3.bindings,0xff,sizeof(v3.bindings));v3.checksum=hash_bytes(&v3,sizeof(v3)-4);disk(0,v3);assert(read_record(0,saved)&&saved.pc_movies==0&&saved.magic==0x53435436);

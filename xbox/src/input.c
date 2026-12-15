@@ -1,8 +1,12 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#include <windows.h>
+#include <nxdk/xbe.h>
+#include <xboxkrnl/xboxkrnl.h>
 #include <stdio.h>
 #include <string.h>
 #include "runtime.h"
+#include "recomp_hooks.h"
 #include "menu_settings.h"
 #include "pad_state.h"
 void xb_unsupported(uint32_t id) __attribute__((noreturn));
@@ -52,6 +56,24 @@ static void publish_sticks(float mx,float my,int rx,int ry) {
     /* SDL axes use positive-down. Modern look owns the Invert Y setting. */
     xb_modern_publish(1,mx,my,rx/32768.0f,ry/32768.0f);
 }
+/* Match Perfect-Dark-X's physical NXDK chord, including in the SAN loop. */
+static void check_dashboard_reset(SDL_GameController *controller) {
+    SDL_Joystick *joy=SDL_GameControllerGetJoystick(controller);
+    if(!joy || SDL_JoystickGetAxis(joy,2)<=30*256 || SDL_JoystickGetAxis(joy,5)<=30*256 ||
+       !SDL_JoystickGetButton(joy,6) || !SDL_JoystickGetButton(joy,5))return;
+    SDL_GameControllerRumble(controller,0,0,0);
+    extern void xb_pause_for_reset(void);
+    xb_pause_for_reset();
+    if(!LaunchDataPage)LaunchDataPage=MmAllocateContiguousMemory(4096);
+    if(!LaunchDataPage){HalReturnToFirmware(HalRebootRoutine);return;}
+    MmPersistContiguousMemory(LaunchDataPage,4096,TRUE);
+    memset((void*)LaunchDataPage,0,4096);
+    LaunchDataPage->Header.dwLaunchDataType=LDT_LAUNCH_DASHBOARD;
+    LaunchDataPage->Header.dwTitleId=CURRENT_XBE_HEADER->CertificateHeader->TitleID;
+    /* Commit the launch page before the retail CPU resets. */
+    __asm__ __volatile__("sfence\n\twbinvd" ::: "memory");
+    HalReturnToFirmware(HalQuickRebootRoutine);
+}
 static int poll(void) {
     if(!initialized) {
         FILE* config=fopen("D:\\xbox-test.cfg","rb");
@@ -63,6 +85,7 @@ static int poll(void) {
         initialized=1;
     }
     pad=xb_poll_pad_state(pad);
+    if(pad && !virtual_controller)check_dashboard_reset(pad);
     return (pad!=NULL || virtual_controller) && channels!=0;
 }
 static void status(uint8_t* rdram,uint32_t out,int present) {
@@ -121,7 +144,10 @@ void osContGetReadData_recomp(uint8_t* rdram,recomp_context* ctx) {
         }
         publish_sticks(x/80.0f,y/80.0f,input_poll<hold_until?held.right_x:0,input_poll<hold_until?held.right_y:0);
         uint16_t filtered=gameplay_buttons(rdram,xb_dialogue_buttons(rdram,buttons));
-        if(MEM_H(0,(int32_t)0x8013CE0E)!=2&&MEM_W(0,(int32_t)0x800DD2BC)!=1&&!xb_menu_captures_stick())filtered=xb_rapid_fire(filtered);xb_menu_input(rdram,&filtered,x,y);buttons=filtered;if(xb_menu_captures_stick())x=y=0;
+        if(MEM_H(0,(int32_t)0x8013CE0E)!=2&&MEM_W(0,(int32_t)0x800DD2BC)!=1&&!xb_menu_captures_stick())filtered=xb_rapid_fire(filtered);
+        xb_menu_input(rdram,&filtered,x,y);
+        sote_menu_sound_frame(rdram,ctx);
+        buttons=filtered;if(xb_menu_captures_stick())x=y=0;
         MEM_H(0,(int32_t)out)=buttons;MEM_B(2,(int32_t)out)=x;y=stick_y(rdram,y);MEM_B(3,(int32_t)out)=y;
         sote_input_status[1]=buttons;sote_input_status[2]=x;sote_input_status[3]=y;sote_input_status[6]=script_index;
         return;
@@ -163,6 +189,9 @@ void osContGetReadData_recomp(uint8_t* rdram,recomp_context* ctx) {
     if(MEM_H(0,(int32_t)0x8013CE0E)!=2&&MEM_W(0,(int32_t)0x800DD2BC)!=1&&!xb_menu_captures_stick())buttons=xb_rapid_fire(xb_binding_buttons(rdram,physical,buttons));
     if(xb_menu_captures_stick()&&!xb_menu_bindings_active()&&SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_TRIGGERLEFT)>8192)buttons|=0x40;
     xb_menu_input(rdram,&buttons,x*80/32768,-y*80/32768);
+    /* Consume menu feedback in this poll. The drawing hook only handles
+       pending feedback if this caller has no usable guest stack. */
+    sote_menu_sound_frame(rdram,ctx);
     buttons&=~0x40;
     if(xb_menu_captures_stick())x=y=0;
     x=x>-4096&&x<4096?0:x*80/32768;
@@ -171,4 +200,8 @@ void osContGetReadData_recomp(uint8_t* rdram,recomp_context* ctx) {
     MEM_B(2,(int32_t)out)=x;
     MEM_B(3,(int32_t)out)=y;
     sote_input_status[1]=buttons;sote_input_status[2]=x;sote_input_status[3]=y;
+}
+
+int xb_movie_skip_button(void) {
+    return poll() && pad && !virtual_controller && (SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_A) || SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_START));
 }
