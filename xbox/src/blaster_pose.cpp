@@ -13,7 +13,8 @@ void xb_update_blaster(uint8_t* ram,uint32_t player,int train) {
         visible=word(0x800D08A8)==4 && !(word(player+0x74)&0x400) && word(player)==0x48756D54;
     else if(visible)
         visible=player==word(0x80112B30) && half(0x8018DDE8)==0 &&
-                half(player+0xB8)==0 && scalar(player+0xB4)>0 && scalar(0x800DEB78)<=0;
+                sote::first_person_blaster::has_view_model(half(player+0xB8)) &&
+                scalar(player+0xB4)>0 && scalar(0x800DEB78)<=0;
     uint64_t bits=(uint64_t(word(0x8018E998))<<32)|word(0x8018E99C);
     double dt;std::memcpy(&dt,&bits,8);
     sote::first_person_blaster::animation.update(visible?player:0,dt);

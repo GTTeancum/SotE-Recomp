@@ -13,6 +13,12 @@
 #endif
 
 namespace sote::first_person_blaster {
+// The six on-foot selections at 0x80073A60 all use Dash's wrist mesh.
+// Reject out-of-range values just as the game's selection table does.
+constexpr bool has_view_model(uint16_t slot) {
+    return slot < 6;
+}
+
 struct Pose {
     bool visible = false;
     float sway = 0, lift = 0, recoil = 0;

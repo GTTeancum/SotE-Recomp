@@ -3994,7 +3994,7 @@ extern "C" void sote_diagnostic_active_player(uint8_t* rdram, uint32_t object) {
         const bool equipped = object == read_guest_word(rdram, 0x80112B30U) &&
             read_guest_word(rdram, 0x800DD2B0U) == 2 &&
             read_guest_half(rdram, 0x8018DDE8U) == 0 &&
-            read_guest_half(rdram, object + 0xB8U) == 0 &&
+            sote::first_person_blaster::has_view_model(read_guest_half(rdram, object + 0xB8U)) &&
             read_guest_float(rdram, object + 0xB4U) > 0 &&
             read_guest_float(rdram, 0x800DEB78U) <= 0;
         sote::first_person_blaster::animation.update(equipped ? object : 0,
