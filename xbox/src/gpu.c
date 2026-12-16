@@ -315,6 +315,7 @@ void xb_gpu_rectangle(unsigned tile,unsigned tlut,uint32_t color,float x0,float 
     if(d->right<d->left || d->bottom<d->top)xb_unsupported(0xE5030002);
     const unsigned logical_width=((d->right-d->left)>>2)+1;
     const unsigned logical_height=((d->bottom-d->top)>>2)+1;
+    xb_rect_mirror_s(d->mode_s,d->mask_s,logical_width,&s0,&s1);
     uint32_t* enhanced;
     unsigned enhanced_format;
     sote_hd_rect_status[0]++;

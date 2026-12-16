@@ -1,6 +1,18 @@
 #pragma once
 #include <math.h>
 
+/* The sprite builder at 0x8001D7EC starts mirrored sprites one mask
+   period past the tile. Fold that interval back into the clamped Xbox
+   texture before normalizing HD UVs. Endpoints are texel boundaries. */
+static inline void xb_rect_mirror_s(unsigned mode,unsigned mask,unsigned width,float* s0,float* s1) {
+    if(mode!=1 || !mask || (1u<<mask)!=width)return;
+    float end=2.0f*width;
+    if(*s0>=width && *s0<=end && *s1>=width && *s1<=end) {
+        *s0=end-*s0;
+        *s1=end-*s1;
+    }
+}
+
 /* A single-level unmasked S axis addresses TMEM, not a power-of-two tile
    repeat. Decode only the footprint used by this triangle, with a texel of
    filtering guard on each side. Positive perspective weights keep interior
