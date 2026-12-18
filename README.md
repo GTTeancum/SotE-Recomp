@@ -36,9 +36,9 @@ requirements. Game files and replacement artwork are separately owned. See
 
 [![Full Original Xbox sleeve for Shadows of the Empire: Recompiled](docs/artwork/shadows-of-the-empire-xbox-sleeve.jpg)](docs/artwork/shadows-of-the-empire-xbox-sleeve.jpg)
 
-[Download the Xbox artwork pack from 0.9.10](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.10/SotE-Recomp-0.9.10-Xbox-Artwork.zip) for the print sleeve, matching disc label, and XBMC4Gamers artwork. This is a separate download; the game builds are unchanged.
+[Download the Xbox artwork pack from 0.9.10](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.10/SotE-Recomp-0.9.10-Xbox-Artwork-Revised.zip) for the print sleeve, matching disc label, and XBMC4Gamers artwork. This is a separate download; the game builds are unchanged.
 
-The [original North American PC cover scan](https://en.wikipedia.org/wiki/File:Star_Wars_-_Shadows_of_the_Empire_Coverart.png) is shown for reference. The Xbox sleeve adapts Greg Winters’s illustration from the [1997 PC box](https://bigboxcollection.com/ShadowsOfTheEmpire.3DBox) and uses screenshots from this project.
+The [original North American PC cover scan](https://en.wikipedia.org/wiki/File:Star_Wars_-_Shadows_of_the_Empire_Coverart.png) is shown for reference. The Xbox sleeve adapts Greg Winters’s illustration, the original spine lettering, and the five back-panel screenshots from the [1997 German PC packaging](https://bigboxcollection.com/ShadowsOfTheEmpire.3DBox). The included dashboard pack uses screenshots from this project.
 
 ## Target
 
