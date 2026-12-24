@@ -63,6 +63,9 @@ def main():
     for pack in ['SotE_V1_HD', 'SotE_AI_Upscale']:
         if not (textures / pack / 'rt64.json').is_file():
             raise FileNotFoundError(pack)
+    if textures == (ROOT / 'SotE_Recompiled/textures').resolve():
+        from verify_texture_fixes import verify
+        verify(textures / 'SotE_V1_HD')
     (stage / 'lib').mkdir(parents=True)
     shutil.copy2(source, stage / 'sote_recomp')
     subprocess.run([str(patchelf), '--set-rpath', '$ORIGIN/lib', str(stage / 'sote_recomp')], check=True)

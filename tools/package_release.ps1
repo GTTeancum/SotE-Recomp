@@ -7,6 +7,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+if (-not $PSBoundParameters.ContainsKey('TexturePackRoot')) {
+    $TexturePackRoot = Join-Path $repoRoot 'SotE_Recompiled\textures'
+    & python -B "$PSScriptRoot\verify_texture_fixes.py" "$TexturePackRoot\SotE_V1_HD"
+    if ($LASTEXITCODE) { throw 'Bundled V1 texture verification failed.' }
+}
 $resolvedOutput = if ([IO.Path]::IsPathRooted($OutputDirectory)) { [IO.Path]::GetFullPath($OutputDirectory) } else { [IO.Path]::GetFullPath((Join-Path (Get-Location) $OutputDirectory)) }
 $staging = Join-Path $resolvedOutput "SotE-Recomp-$Version"
 $zipPath = "$staging.zip"

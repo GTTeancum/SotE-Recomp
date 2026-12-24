@@ -1,0 +1,352 @@
+{
+  "version": 1,
+  "reject_conflicting_targets": true,
+  "source_archive": "SotE texture pack fixes.zip",
+  "source_sha256": "ed13dbc41948e1556cae195daf36c9ae8f7dfc002f5d15d0fe942d1d157ecdf8",
+  "entries": [
+    {
+      "source": "fixes/control panels/sote_0226E426_2_1_2C5671D7_ciByRGBA.png",
+      "target": "control panels/sote_0226E426_2_1_2C5671D7_ciByRGBA.png",
+      "sha256": "e13d31bb6ad3a07a1934818738760bbf8d6f9334ec266561bdec0b282bfc3a2f",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_184C445F_2_1_92A7B3CC_ciByRGBA.png",
+      "target": "control panels/sote_184C445F_2_1_92A7B3CC_ciByRGBA.png",
+      "sha256": "63439ef9f389aec438b8f01d568549d55887d78bb75291668ef2937d5e510adf",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_1D071E7F_2_1_316808D9_ciByRGBA.png",
+      "target": "control panels/sote_1D071E7F_2_1_316808D9_ciByRGBA.png",
+      "sha256": "4be0e0a5081397f26c69d6eac66ed26aac502cb374c4cfd313eab621f17ea777",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_27B1AC87_2_0_05107C39_ciByRGBA.png",
+      "target": "control panels/sote_27B1AC87_2_0_05107C39_ciByRGBA.png",
+      "sha256": "c0e985990b53d8ce1d57f88161052c7021dea96c0d5fc1c0373510d1fad33649",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_2A0E90C9_2_1_8F656FCA_ciByRGBA.png",
+      "target": "control panels/sote_2A0E90C9_2_1_8F656FCA_ciByRGBA.png",
+      "sha256": "0bcf6da3268db80f16986143ba1886436c14941f7e2e86b159397e5c87064e18",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_2E902690_2_0_DA1C7384_ciByRGBA.png",
+      "target": "control panels/sote_2E902690_2_0_DA1C7384_ciByRGBA.png",
+      "sha256": "11838c60a0a379c8e18e4ac9d228a0d663b80024ccec9e1881d8d9af6e6beb7c",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_358F376C_2_0_CFDF847F_ciByRGBA.png",
+      "target": "control panels/sote_358F376C_2_0_CFDF847F_ciByRGBA.png",
+      "sha256": "3347827d8e8709d6ffdc40719f8fe41a4afcfb6774bf48d05324852b32fd6224",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_48BD4BB1_2_1_3B42E170_ciByRGBA.png",
+      "target": "control panels/sote_48BD4BB1_2_1_3B42E170_ciByRGBA.png",
+      "sha256": "d5aa81de0da4955591b4f9dbe648b07e611933495bfa56d2cf3dfc12f2d2d250",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_4ABC44D9_2_0_6E6BE143_ciByRGBA.png",
+      "target": "control panels/sote_4ABC44D9_2_0_6E6BE143_ciByRGBA.png",
+      "sha256": "8718c5df5e27691ea4df6bb4d2d1791a44684a15318c8ba6e501cdb7b23bf7a5",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_63E894D4_2_1_9D873DAC_ciByRGBA.png",
+      "target": "control panels/sote_63E894D4_2_1_9D873DAC_ciByRGBA.png",
+      "sha256": "4151884372b91c1328e156643fb540cc2f3b0f8eefa6fc301faedcc7e3f5e80c",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_6DA426BC_2_0_371C26F1_ciByRGBA.png",
+      "target": "control panels/sote_6DA426BC_2_0_371C26F1_ciByRGBA.png",
+      "sha256": "6fd8c929a629a0e465e639bac0cb5f792fcf638fd15a6d70188759f430906e24",
+      "action": "omit",
+      "reason": "Keep the illuminated control panel instead of the solid black replacement.",
+      "installed_sha256": "5482bf096735061035e592572758b4e79c30211c3a6dd4ffb9e4adf2ad917eb7"
+    },
+    {
+      "source": "fixes/control panels/sote_73579C4E_2_1_7E139EF2_ciByRGBA.png",
+      "target": "control panels/sote_73579C4E_2_1_7E139EF2_ciByRGBA.png",
+      "sha256": "5288e43dd545d11f3b7bca2443060f6dc2ab7bd32de8baf71edc09bf562b5e56",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_82F50A6C_2_0_A97957BF_ciByRGBA.png",
+      "target": "control panels/sote_82F50A6C_2_0_A97957BF_ciByRGBA.png",
+      "sha256": "23936e55e00ae7c80ba5c4fee086f9489cc87f411110a8ba1443a65cd2a427a6",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_8D8670C5_2_0_1786C007_ciByRGBA.png",
+      "target": "control panels/sote_8D8670C5_2_0_1786C007_ciByRGBA.png",
+      "sha256": "adbcb3f1f92adc9f87a7762c38c7d19718b8d7d0c8189c1ba10e40b19b352d7a",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_94F01DB8_2_1_D005A8FA_ciByRGBA.png",
+      "target": "control panels/sote_94F01DB8_2_1_D005A8FA_ciByRGBA.png",
+      "sha256": "21c09cbc9d87d98330d9f17da32a490db2dd2381f5e4d3d5c24dbe8bcc2b3cf7",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_A25E7E55_2_0_36978701_ciByRGBA.png",
+      "target": "control panels/sote_A25E7E55_2_0_36978701_ciByRGBA.png",
+      "sha256": "5282c4ec164b164b2a74d8829f7230aca98a31a080924defa047342de8383322",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_AAFFA912_2_0_3F5516A5_ciByRGBA.png",
+      "target": "control panels/sote_AAFFA912_2_0_3F5516A5_ciByRGBA.png",
+      "sha256": "5146cf5025822e9f80d6b389dde6f54c1f07d9f894dab901f24f9e58d9f0997a",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_B63C2323_2_1_1590FD82_ciByRGBA.png",
+      "target": "control panels/sote_B63C2323_2_1_1590FD82_ciByRGBA.png",
+      "sha256": "658b2d4d9b297c430f64e09e17b78ba6b96c10cbc651898319820233b9fe549e",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_BE2CA2D8_2_0_244C7670_ciByRGBA.png",
+      "target": "control panels/sote_BE2CA2D8_2_0_244C7670_ciByRGBA.png",
+      "sha256": "e5e8e7029e7a514b6da8a4f73a99ae774c37fa6a240414a77958cabfc61a8960",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_CAC7A81D_2_0_457FDB16_ciByRGBA.png",
+      "target": "control panels/sote_CAC7A81D_2_0_457FDB16_ciByRGBA.png",
+      "sha256": "aa17658f60a74288750f1f34d2bdc487e7514e54ce7c96eec9efcbb0ad8dd96a",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_CD78707A_2_1_0CC0CD06_ciByRGBA.png",
+      "target": "control panels/sote_CD78707A_2_1_0CC0CD06_ciByRGBA.png",
+      "sha256": "29312cbd4c475fd922382ae64dd3b4553f59c103bc5f185e86f522b8528ddad8",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_D1CF4CF8_2_0_DABADED1_ciByRGBA.png",
+      "target": "control panels/sote_D1CF4CF8_2_0_DABADED1_ciByRGBA.png",
+      "sha256": "6f6321eabcbde4a91c6714d67c6ea4242eda6c79dca11ba6c742dc897a9eb96a",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_D8C019BA_2_1_8DA83D61_ciByRGBA.png",
+      "target": "control panels/sote_D8C019BA_2_1_8DA83D61_ciByRGBA.png",
+      "sha256": "e55232196406298aaf0648d393e5bba791ec98f6eff3bc8586717b7b5b9d0678",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_DAEB74CA_2_1_6FEBB3DD_ciByRGBA.png",
+      "target": "control panels/sote_DAEB74CA_2_1_6FEBB3DD_ciByRGBA.png",
+      "sha256": "fbad96bf926f886db6ff8f7c09cca55213a63efc3172094977df285ee147ef17",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_DC3290B1_2_0_7DFD57F4_ciByRGBA.png",
+      "target": "control panels/sote_DC3290B1_2_0_7DFD57F4_ciByRGBA.png",
+      "sha256": "cd56967fc2a03cc97d953e8bdb7714a05d15dd8411739b37407db157cb99a182",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_E171C93B_2_0_80B530AC_ciByRGBA.png",
+      "target": "control panels/sote_E171C93B_2_0_80B530AC_ciByRGBA.png",
+      "sha256": "2dc616c4e7a3e60a024964a458913eeb508e29ee2e63708399818df2e7b37eda",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_EBAAD346_2_1_B44B5DDB_ciByRGBA.png",
+      "target": "control panels/sote_EBAAD346_2_1_B44B5DDB_ciByRGBA.png",
+      "sha256": "3bab298a625a5955a43972eecb9097bc99e0dba54a8df0412d368840dfc8e9e8",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_F7BE5D99_2_0_60DB987F_ciByRGBA.png",
+      "target": "control panels/sote_F7BE5D99_2_0_60DB987F_ciByRGBA.png",
+      "sha256": "25d2b5114c78d3ce3bbd240b437debb65f3aa618c4a88a4a973cd94a5211cae7",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/control panels/sote_FABB94C9_2_1_9CC70F01_ciByRGBA.png",
+      "target": "control panels/sote_FABB94C9_2_1_9CC70F01_ciByRGBA.png",
+      "sha256": "e4a697674611a3bf24bee6f8931d366da87f2af92cb5bfca8d3fa5839df5c55d",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_1D2E3F08_2_0_441ED7E2_ciByRGBA.png",
+      "target": "pickups/sote_1D2E3F08_2_0_441ED7E2_ciByRGBA.png",
+      "sha256": "e68503c33753098c661f90028dc7fdc566804880b45db2b85bc636be26ba8382",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_1F7225F5_2_0_9D315736_ciByRGBA.png",
+      "target": "pickups/sote_1F7225F5_2_0_9D315736_ciByRGBA.png",
+      "sha256": "cb15a41195965b4064800718a6854afb1f7f73021c5f54570271cf5d716be983",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_2C0660B7_2_0_C351C55C_ciByRGBA.png",
+      "target": "pickups/sote_2C0660B7_2_0_C351C55C_ciByRGBA.png",
+      "sha256": "07b7a09303ff14347195422db627eb4489d6af0abcccb275285ee5dd47a44798",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_32355392_2_0_0A6CDAEA_ciByRGBA.png",
+      "target": "pickups/sote_32355392_2_0_0A6CDAEA_ciByRGBA.png",
+      "sha256": "990224ad690c58ad503ec20284cb79ef176d47a665f3b5d558c7fcfb2e013e5f",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_33FE569E_2_0_1CBDF1AF_ciByRGBA.png",
+      "target": "pickups/sote_33FE569E_2_0_1CBDF1AF_ciByRGBA.png",
+      "sha256": "65443651864be6de063023bc0ec8b8eb7511ced5ce6622400238b84f26ffefd6",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_3710CF94_2_0_B598C611_ciByRGBA.png",
+      "target": "pickups/sote_3710CF94_2_0_B598C611_ciByRGBA.png",
+      "sha256": "468d7d6dcffe2d3229e3625c3ad68f7a2d09e87271e807005794e3f7e44491a6",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_400CBBF5_2_0_CCBF7BEE_ciByRGBA.png",
+      "target": "pickups/sote_400CBBF5_2_0_CCBF7BEE_ciByRGBA.png",
+      "sha256": "abd82f17520a347cb63ac23b82f7b6b7a8664dcd3fc8d108643566e5d7095073",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_4B1B5E49_2_0_5D9C4AC7_ciByRGBA.png",
+      "target": "pickups/sote_4B1B5E49_2_0_5D9C4AC7_ciByRGBA.png",
+      "sha256": "49535192dee5337d6d3a73c8cd78e8b06b482000d35e01e77932f6dea932a707",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_4F14E20E_2_0_D8303189_ciByRGBA.png",
+      "target": "pickups/sote_4F14E20E_2_0_D8303189_ciByRGBA.png",
+      "sha256": "fcc4f875f194aa13f102a112821e56ca7b882ad5d2f34f991b48503e0ccee3ed",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_5809124F_2_0_D8A9335C_ciByRGBA.png",
+      "target": "pickups/sote_5809124F_2_0_D8A9335C_ciByRGBA.png",
+      "sha256": "e35311b204d7d4b6b43a9f565e16437e7f564d5c82bec47b3d4f6c1217968ba6",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_5A8D7C15_2_0_0892D1D0_ciByRGBA.png",
+      "target": "pickups/sote_5A8D7C15_2_0_0892D1D0_ciByRGBA.png",
+      "sha256": "ed37873461bab323f792d46edb4cca2045b20b6d81d42a6630b522c6a2573123",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_61515F45_2_0_53F1185B_ciByRGBA.png",
+      "target": "pickups/sote_61515F45_2_0_53F1185B_ciByRGBA.png",
+      "sha256": "d52a8001fa1902bcab2c1756787e97c55dc8d2839194e1a041d85546652e62f7",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_723A6F92_2_0_F6E38822_ciByRGBA.png",
+      "target": "pickups/sote_723A6F92_2_0_F6E38822_ciByRGBA.png",
+      "sha256": "d8f16380df75d23cd56d0cec1eedf88a1fecd85a67d357387c4ab613920e942c",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_77CC98C9_2_0_2D833322_ciByRGBA.png",
+      "target": "pickups/sote_77CC98C9_2_0_2D833322_ciByRGBA.png",
+      "sha256": "86a55d85175903d1ebd95b904f9fa1024c0bf66bafdc0e034d92d76af119adc9",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_7A34ABD1_2_0_F6DE5896_ciByRGBA.png",
+      "target": "pickups/sote_7A34ABD1_2_0_F6DE5896_ciByRGBA.png",
+      "sha256": "075de07c256391a0afcf1090a1a49b96e1d11fd06137c246de36fe74c2ea3fc9",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_7B4A93B8_2_0_12316D35_ciByRGBA.png",
+      "target": "pickups/sote_7B4A93B8_2_0_12316D35_ciByRGBA.png",
+      "sha256": "aebb08d4b020db486d4d18f8b2e3ae94f0ba6e96de899618fb754ec0a7d8b9fd",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_81EA8C97_2_0_0001B002_ciByRGBA.png",
+      "target": "pickups/sote_81EA8C97_2_0_0001B002_ciByRGBA.png",
+      "sha256": "703e36e8a10fc31efb51ac8315a6645f7fb6820fb61a943d9453cfb4aeaa0ac2",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_873978DC_2_0_951A66C1_ciByRGBA.png",
+      "target": "pickups/sote_873978DC_2_0_951A66C1_ciByRGBA.png",
+      "sha256": "74d3405d19aadd7836797fa40fc301ba352e787e70804452e84e0d43380b5812",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_8A2EECEE_2_0_A72E7386_ciByRGBA.png",
+      "target": "pickups/sote_8A2EECEE_2_0_A72E7386_ciByRGBA.png",
+      "sha256": "a8b6c8a652a370919cc7128a944a83b3d78bbf0a121e742e4724f2e890209104",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_8F5520E0_2_0_D5794C32_ciByRGBA.png",
+      "target": "pickups/sote_8F5520E0_2_0_D5794C32_ciByRGBA.png",
+      "sha256": "bf1922e0ffc6689d6af5b834e3974913fe367d102db8bb21056994b1e547359b",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_9040B6F3_2_0_E254686E_ciByRGBA.png",
+      "target": "pickups/sote_9040B6F3_2_0_E254686E_ciByRGBA.png",
+      "sha256": "969c5ca80bdcab727115ab2779d7a07d74d84889c01b8f8d69f560bc49d4d25b",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_9B835BBD_2_0_F04AC8E2_ciByRGBA.png",
+      "target": "pickups/sote_9B835BBD_2_0_F04AC8E2_ciByRGBA.png",
+      "sha256": "ffb6177b0ecc66bd96a2af08361e3d1e95e7db656098335d9a708188a7b0a29e",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_B89E1737_2_0_FDB62AC0_ciByRGBA.png",
+      "target": "pickups/sote_B89E1737_2_0_FDB62AC0_ciByRGBA.png",
+      "sha256": "4c180bab4945b1c2ae7801417f8c1d6acfffe9040d39b5b7e438f75ce80d0d52",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_CAB47694_2_0_785AD786_ciByRGBA.png",
+      "target": "pickups/sote_CAB47694_2_0_785AD786_ciByRGBA.png",
+      "sha256": "5393cbe3787f18065816038d80c908faa2791321e09271dc3ed3182ff23a13da",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_E3133626_2_0_F65FCC6F_ciByRGBA.png",
+      "target": "pickups/sote_E3133626_2_0_F65FCC6F_ciByRGBA.png",
+      "sha256": "6b8fb0b6c34cede2a85eb595166dc32cf1c87db6816fcd4d44a81ddfca573f28",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_E85DDD97_2_0_90C29565_ciByRGBA.png",
+      "target": "pickups/sote_E85DDD97_2_0_90C29565_ciByRGBA.png",
+      "sha256": "4e3a9ef90ed74b17e016b67a85f7c5996fdc3f2b5b3e1d9c35cb03b76d271317",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_F189A22F_2_0_A8BA3775_ciByRGBA.png",
+      "target": "pickups/sote_F189A22F_2_0_A8BA3775_ciByRGBA.png",
+      "sha256": "a244ede4d8512c67b46842e06142fbf76fe7cd3b098b0a723cb36433dcb06e87",
+      "action": "replace"
+    },
+    {
+      "source": "fixes/pickups/sote_F6592040_2_0_95F0AA7D_ciByRGBA.png",
+      "target": "pickups/sote_F6592040_2_0_95F0AA7D_ciByRGBA.png",
+      "sha256": "8972c3e0f3c6c746114d0acd11ebef347c8f1fff0a5b7c7bd71dd64491cd9601",
+      "action": "replace"
+    }
+  ]
+}
