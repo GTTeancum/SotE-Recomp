@@ -23,6 +23,10 @@ All three downloads require your own big-endian USA revision 1.2 (Rev 2) ROM nam
 
 Each archive has a matching SHA-256 checksum. The ROM and optional PC movies, voices and music are not included.
 
+## Optional Xbox artwork
+
+[Download the separate Xbox artwork pack](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.11/SotE-Recomp-0.9.11-Xbox-Artwork.zip). It includes the full printable sleeve, matching disc label, editable layouts, previews and XBMC4Gamers artwork. The designs are unchanged from the 0.9.10 Disc Update.
+
 ## Original Xbox
 
 1. In the prep tool, select the included `default.xbe`, your ROM and a destination without an existing `SotE` folder. Leave desktop textures blank to use the included Xbox texture bundle.
