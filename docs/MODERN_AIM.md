@@ -1,10 +1,23 @@
 # Modern blaster aiming
 
-Modern on-foot blaster shots converge from the native muzzle toward the first
-collision on the camera-center ray. Empty space uses a finite distant point.
-This adjusts launch velocity, preserving its speed and the original muzzle
-position. Native projectile collision still blocks shots on nearby cover.
-A surface behind the muzzle does not turn a shot backwards.
+Modern on-foot blaster shots converge toward the first collision on the
+camera-center ray. First person solves the angle from the current muzzle
+to the eye ray's first hit. Third person always uses the native hand position
+and solves its own angle. Neither view carries an angle across a switch.
+In the centered chase view, the ray can hit Dash before
+it reaches his hand. When that happens, the game checks for cover and resumes
+the ray at muzzle depth. Empty space uses a finite distant point. Native
+projectile collision still blocks shots on nearby cover.
+
+Turn off **First Person Blaster** in Controls to hide the model and use the
+original firing position. **Crosshair** independently controls the aiming
+marker. External camera mode 9 always hides the marker, including when
+you select that view manually. On Xbox, **Invert On Foot Y** reverses Modern vertical aim independently
+of flight.
+
+On desktop, choose **Apply** to save control changes. Leaving the page with
+unsaved changes selects Apply. Go back or change pages again to keep the
+changes for this session only.
 
 Relative mouse movement feeds the same Modern camera yaw and pitch hooks as the
 right stick. `on_foot_mouse_sensitivity` in `CONTROLS_MODERN.INI` sets degrees
@@ -32,6 +45,8 @@ leading, ballistic-drop compensation or homing after launch.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| on_foot_show_crosshair | 1 | Show the Modern on-foot aiming marker. |
+| on_foot_show_blaster | 1 | Show the first-person weapon and use its muzzle. |
 | `on_foot_convergence` | `1` | Enable camera-center convergence; 0 also disables magnetism. |
 | `on_foot_convergence_range` | `1500` | Empty-space aim distance, 50-5000 game units. |
 | `on_foot_magnetism_strength` | `0` | 0=off, 1=full correction toward an eligible visible target; intermediate values blend the directions. |

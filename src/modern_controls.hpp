@@ -18,6 +18,8 @@ struct Tuning {
     // response curve is applied to mouse motion.
     float mouse_sensitivity = 0.12f;
     bool invert_y = false;
+    bool show_crosshair = true;
+    bool show_blaster = true;
     bool convergence = true;
     float convergence_range = 1500.0f;
     float magnetism_strength = 0.0f;

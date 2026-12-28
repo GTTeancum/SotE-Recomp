@@ -10,6 +10,12 @@ symbols_file_path = "config/sote.syms.toml"
 stubs = []
 ignored = []
 renamed = []
+# Hoth enemy introductions pass a 20-50 unit near plane to 800BA444.
+# That clips foreground snow on low passes. Use the gameplay near plane
+# (1.0 at 80089D18) and keep the native far plane, FOV and flight path.
+instruction = [
+    { func = "func_80088694", vram = 0x80088A4C, value = 0x3C063F80 },
+]
 hook = [
     # Draw Dash's weapon-bearing arm after the world traversal and before the foreground HUD.
     { func = "func_800BB11C", before_vram = 0x800BB16C, text = "SOTE_FIRST_PERSON_DRAW(rdram, ctx);" },

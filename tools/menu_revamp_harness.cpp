@@ -405,6 +405,10 @@ int main(int argc, char** argv) {
     { std::ofstream san(scratch / "Sdata/L01INTRO.SAN",std::ios::binary); san.write("ANIM\0\0\0\0",8); }
     std::filesystem::remove(scratch / "sote_options.json");
     std::filesystem::remove(scratch / "SOTE_CHEATS.INI");
+    // The Apply scenario persists both files. A repeat run must start with
+    // the same Classic scheme and default tuning as a clean run.
+    std::filesystem::remove(scratch / "sote_controls.json");
+    std::filesystem::remove(scratch / "CONTROLS_MODERN.INI");
     sote::graphics_menu::initialize(scratch);
     sote::controls_menu::initialize(scratch);
     sote::menu_skin::initialize(scratch);
@@ -591,6 +595,11 @@ int main(int argc, char** argv) {
 
     press(0x0010);
     sote_capture_native_options(memory.bytes.data());
+    check(latest_snapshot().option_help.find("Unsaved changes") != std::string::npos &&
+        latest_snapshot().focused_setting == 3 + sote::controls_menu::tuning_menu_row_count(),
+        "leaving dirty Controls focuses Apply and explains session-only changes");
+    press(0x0010);
+    sote_capture_native_options(memory.bytes.data());
     check(latest_snapshot().rows[52].text.find("< Cheats >") != std::string::npos,
         "Controls advances to Cheats");
     const auto browsing_cheats = latest_snapshot();
@@ -612,6 +621,13 @@ int main(int argc, char** argv) {
     press(0x0020);
     sote_capture_native_options(memory.bytes.data());
     check(latest_snapshot().rows[52].text.find("< Controls >")!=std::string::npos,"Cheats returns to Controls");
+    check(latest_snapshot().rows[58].text != before_slider,"cheat changes preserve session tuning");
+    press(0x4000);
+    sote_capture_native_options(memory.bytes.data());
+    check(latest_snapshot().option_help.find("Unsaved changes") != std::string::npos,
+        "Back also warns before leaving");
+    press(0x8000);
+    check(!sote::controls_menu::unsaved_changes(),"Apply saves from warning");
     press(0x0020);
     sote_capture_native_options(memory.bytes.data());
     check(latest_screen_is(sote::menu_skin::Screen::Graphics),
@@ -1066,7 +1082,7 @@ int main(int argc, char** argv) {
         press(0x0800);
         press(0x0800);
         sote_capture_native_options(options.bytes.data());
-        check(latest_snapshot().rows[75].text == "Invert Flight Mouse Y", "flight mouse direction has a Controls row");
+        check(latest_snapshot().rows[71].text == "Invert Flight Mouse Y" && latest_snapshot().rows[75].text == "First Person Blaster", "flight mouse direction has a Controls row");
         check(latest_snapshot().rows[79].text == "Edit Bindings", "paused Controls exposes bindings directly");
         press(0x8000);
         options.half(0x800dd5e0,6);
@@ -1209,6 +1225,11 @@ int main(int argc, char** argv) {
             "level selector identified without extracting a low-resolution thumbnail");
         check(!sote::menu_skin::render(summary).valid(),
             "level selector cannot replace native animated and locked-level visuals");
+        sote::menu_skin::Image hints{1280,720,std::vector<uint8_t>(1280*720*4)};
+        sote::menu_skin::draw_level_arrows(hints);
+        auto alpha = [&](int x,int y){return hints.rgba[(y*1280+x)*4+3];};
+        check(alpha(238,350) && alpha(238,430) && !alpha(238,390) && !alpha(480,390),
+            "both arrows sit outside the native thumbnail");
         check(memory.bytes == before, "level selector capture preserves guest state");
     }
     {

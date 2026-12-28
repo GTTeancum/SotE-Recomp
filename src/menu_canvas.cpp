@@ -855,6 +855,23 @@ void composite_native_text(Image& image,const NativeText& text) {
         image.rgba[i+3]=uint8_t(a);
     }
 }
+// Native carousel uses a centered 320x240 canvas. Leave its thumbnail,
+// lock message and captions untouched in both font modes.
+void draw_level_arrows(Image& image) {
+    const int w = int(image.width), h = int(image.height);
+    const int x = w / 2 - std::min(w, h * 4 / 3) * 134 / 320;
+    const int size = std::max(3, h / 36);
+    for (int sign : {-1, 1}) {
+        for (int i = 0; i < size; ++i) {
+            const int y = h * 130 / 240 + sign * (2 * size - i);
+            for (int dx = -i; dx <= i; ++dx) {
+                auto* p = image.rgba.data() + (y * w + x + dx) * 4;
+                p[0] = 100; p[1] = 246; p[2] = 255; p[3] = 255;
+            }
+        }
+    }
+}
+
 Image render(const Snapshot& snapshot, unsigned width, unsigned height) {
     if (snapshot.screen == Screen::Native || snapshot.screen == Screen::Summary || !snapshot.original || !snapshot.original->valid ||
         width < 320 || height < 180 || width > 3840 || height > 2160) return {};

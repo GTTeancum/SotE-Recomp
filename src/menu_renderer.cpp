@@ -258,7 +258,7 @@ void draw(RenderCommandList* list, RenderFramebuffer* framebuffer, RenderTexture
             list->clearColor(0, RenderColor(0, 0, 0, 1), bars, 2);
         };
         mask_cockpit();
-        if (!movie_frame.valid() && !snapshot && !reticle && !native) return;
+        if (!movie_frame.valid() && !snapshot && !reticle && !native && !native_summary) return;
         // Preserve window aspect, but cap CPU work at a 1920x1080 surface.
         const double scale = std::min({1.0, 1920.0 / fw, 1080.0 / fh});
         const unsigned w = std::max(1U, unsigned(std::lround(fw * scale)));
@@ -266,7 +266,7 @@ void draw(RenderCommandList* list, RenderFramebuffer* framebuffer, RenderTexture
         if (w < 320 || h < 180) return;
         const uint64_t serial = movie_frame.valid()
             ? (UINT64_C(1) << 63) | movie_frame.serial
-            : reticle ? UINT64_MAX : snapshot ? snapshot->serial : 0;
+            : native_summary ? UINT64_MAX - 1 : reticle ? UINT64_MAX : snapshot ? snapshot->serial : 0;
         const bool resized = r.width != w || r.height != h;
         if (resized || r.serial != serial || r.native_serial != (native ? native->serial : 0) || r.font_serial != menu_skin::font_revision() || !r.texture) {
             phase.set(3);
@@ -275,6 +275,7 @@ void draw(RenderCommandList* list, RenderFramebuffer* framebuffer, RenderTexture
                 : reticle ? centered_aim_marker(w, h)
                 : snapshot ? menu_skin::render(*snapshot, w, h)
                 : menu_skin::Image{w,h,std::vector<uint8_t>(size_t(w)*h*4)};
+            if (native_summary && !movie_frame.valid()) menu_skin::draw_level_arrows(image);
             if (native && (!snapshot || snapshot->screen == menu_skin::Screen::Pause)) menu_skin::composite_native_text(image,*native);
             if (!image.valid()) return;
             if (resized || !r.texture) {
@@ -303,7 +304,7 @@ void draw(RenderCommandList* list, RenderFramebuffer* framebuffer, RenderTexture
         }
         list->setFramebuffer(framebuffer);
         list->setGraphicsPipelineLayout(r.layout.get());
-        list->setPipeline((reticle || (!snapshot && native) || paused || title) && !movie_frame.valid()
+        list->setPipeline((native_summary || reticle || (!snapshot && native) || paused || title) && !movie_frame.valid()
             ? r.alpha_pipeline.get() : r.pipeline.get());
         list->setGraphicsDescriptorSet(r.descriptor->get(), 0);
         const CopyConstants cb{0, 0, float(w), float(h)};

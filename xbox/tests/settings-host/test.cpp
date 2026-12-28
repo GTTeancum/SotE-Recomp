@@ -21,12 +21,24 @@ int main(){
  for(auto p:paths)std::remove(p);
  LegacyRecord v1{};v1.magic=0x53435431;v1.generation=7;std::memcpy(v1.values,defaults,sizeof(defaults));v1.values[0]=1;v1.values[2]=210;v1.checksum=hash_bytes(&v1,sizeof(v1)-4);disk(0,v1);
  initialize();assert(modern&&values[2]==210&&generation==7&&xb_hd_textures_preferred()==1);assert(xb_binding_get(0,12)==0xffff);
- assert(xb_pc_control_count()==11&&xb_cheat_count()==9);
+ assert(xb_pc_control_count()==14&&xb_cheat_count()==9);
  assert(xb_flight_stick_y(3,60)==60);xb_pc_control_adjust(10,1);
  assert(xb_flight_stick_y(3,60)==-60&&xb_flight_stick_y(30,-60)==60&&xb_flight_stick_y(4,60)==60);
+ xb_pc_control_adjust(11,1);assert(tuning.on_foot.invert_y&&xb_flight_stick_y(3,60)==-60);
+ xb_pc_control_adjust(12,1);assert(!tuning.on_foot.show_crosshair&&tuning.on_foot.show_blaster);
+ xb_pc_control_adjust(13,1);assert(!tuning.on_foot.show_blaster);
  xb_pc_control_adjust(1,1);assert(extras[0]==1);xb_pc_control_adjust(3,1);assert(extras[1]==105);
  assert(xb_binding_set(0,12,2));assert(!xb_binding_set(0,13,2));assert(!xb_binding_set(0,3,8));assert(!xb_binding_set(0,14,0x1000));
- assert(xb_controls_save());Record saved{};assert(read_record(active,saved));assert(saved.magic==0x53435436&&saved.invert_flight==1&&saved.bindings[0][12]==2&&saved.extras[0]==1);
+ assert(xb_controls_save());Record saved{};assert(read_record(active,saved));assert(saved.magic==0x53435437&&saved.invert_flight==1&&saved.bindings[0][12]==2&&saved.extras[0]==1);
+ assert(saved.hidden==3&&saved.values[1]);
+ initialized=false;values[1]=0;hidden=0;initialize();
+ assert(tuning.on_foot.invert_y&&!tuning.on_foot.show_crosshair&&!tuning.on_foot.show_blaster);
+ assert(!std::strcmp(xb_pc_control_value(11),"ON")&&!std::strcmp(xb_pc_control_value(13),"OFF"));
+ Record bad=saved;bad.hidden=4;bad.checksum=hash(bad);disk(1-active,bad);
+ assert(!read_record(1-active,bad));
+ Version6 v6{};std::memcpy(&v6,&saved,sizeof(v6)-4);v6.magic=0x53435436;
+ v6.checksum=hash_bytes(&v6,sizeof(v6)-4);disk(1-active,v6);
+ assert(read_record(1-active,saved)&&!saved.hidden&&saved.invert_flight==1);
  int oldactive=active;fail_write=true;assert(!xb_controls_save());assert(active==oldactive&&read_record(active,saved));fail_write=false;
  Version2 v2{};v2.magic=0x53435432;v2.generation=50;v2.reserved=1;std::memcpy(v2.values,defaults,sizeof(defaults));v2.values[1]=1;v2.checksum=hash_bytes(&v2,sizeof(v2)-4);disk(0,v2);assert(read_record(0,saved));assert(saved.values[1]==1&&saved.bindings[0][12]==0xffff);
  v2.checksum^=1;disk(0,v2);assert(!read_record(0,saved));
@@ -52,7 +64,7 @@ int main(){
  movie_available=1;assert(xb_pc_movies_available());
  assert(xb_controls_save());assert(read_record(active,saved)&&saved.pc_movies==1);
  initialized=false;pc_movies_preference=0;movie_enabled=0;initialize();assert(xb_pc_movies_preferred()&&movie_enabled);
- Version3 v3{};v3.magic=0x53435433;v3.generation=99;std::memcpy(v3.values,defaults,sizeof(defaults));std::memcpy(v3.extras,extra_defaults,sizeof(extra_defaults));std::memset(v3.bindings,0xff,sizeof(v3.bindings));v3.checksum=hash_bytes(&v3,sizeof(v3)-4);disk(0,v3);assert(read_record(0,saved)&&saved.pc_movies==0&&saved.magic==0x53435436);
+ Version3 v3{};v3.magic=0x53435433;v3.generation=99;std::memcpy(v3.values,defaults,sizeof(defaults));std::memcpy(v3.extras,extra_defaults,sizeof(extra_defaults));std::memset(v3.bindings,0xff,sizeof(v3.bindings));v3.checksum=hash_bytes(&v3,sizeof(v3)-4);disk(0,v3);assert(read_record(0,saved)&&saved.pc_movies==0&&saved.magic==0x53435437);
  // Actual v4 layout: every previous field survives, including PC movies and bindings.
  Version4 v4{};v4.magic=0x53435434;v4.generation=310;std::memcpy(v4.values,defaults,sizeof(defaults));v4.values[2]=225;
  std::memcpy(v4.extras,extra_defaults,sizeof(extra_defaults));v4.extras[5]=v4.extras[6]=1;
@@ -82,5 +94,5 @@ int main(){
  initialized=false;initialize();assert(xb_flight_stick_y(3,60)==-60);
  v4.pc_movies=2;v4.checksum=hash_bytes(&v4,sizeof(v4)-4);disk(0,v4);assert(!read_record(0,saved));
  for(auto p:paths)std::remove(p);
- std::puts("PASS original controls/cheats/bindings/movies, v1-v5 migration, v6 ON/OFF journal in both directions, failed writes and corrupt-newest fallback");
+ std::puts("PASS original controls/cheats/bindings/movies, v1-v6 migration, v7 ON/OFF journal in both directions, failed writes and corrupt-newest fallback");
 }

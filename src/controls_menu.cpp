@@ -23,6 +23,8 @@ struct State {
         ControlScheme::Classic,
         ControlScheme::Classic,
     };
+    ControlScheme saved_schemes[static_cast<int>(SchemeSlot::Count)]{};
+    ModernControlsTuning saved_tuning{};
     ModernControlsTuning tuning{};
     std::filesystem::path settings_path;
     std::filesystem::path tuning_ini_path;
@@ -109,6 +111,8 @@ enum class TuningField : int {
     OnFootPitchSpeed,
     MouseSensitivity,
     FlightMouseY,
+    Crosshair,
+    Blaster,
 };
 
 struct TuningRowSpec {
@@ -130,6 +134,8 @@ constexpr TuningRowSpec tuning_rows[] = {
     {"Pitch Speed", TuningField::OnFootPitchSpeed, 15.0f, 270.0f, 5.0f},
     {"Mouse Aim", TuningField::MouseSensitivity, 0.01f, 1.0f, 0.01f},
     {"Invert Flight Mouse Y", TuningField::FlightMouseY, 0, 1, 1},
+    {"Crosshair", TuningField::Crosshair, 0, 1, 1},
+    {"First Person Blaster", TuningField::Blaster, 0, 1, 1},
 };
 
 float get_tuning_field(const ModernControlsTuning& tuning, TuningField field) {
@@ -154,6 +160,8 @@ float get_tuning_field(const ModernControlsTuning& tuning, TuningField field) {
             return tuning.on_foot.mouse_sensitivity;
         case TuningField::FlightMouseY:
             return tuning.flight_mouse_up_to_climb;
+        case TuningField::Crosshair: return tuning.on_foot.show_crosshair;
+        case TuningField::Blaster: return tuning.on_foot.show_blaster;
     }
     return 0.0f;
 }
@@ -192,6 +200,9 @@ void set_tuning_field(
             break;
         case TuningField::FlightMouseY:
             tuning.flight_mouse_up_to_climb = value != 0;
+            break;
+        case TuningField::Crosshair: tuning.on_foot.show_crosshair = value != 0; break;
+        case TuningField::Blaster: tuning.on_foot.show_blaster = value != 0;
             break;
     }
 }
@@ -241,6 +252,10 @@ void apply_tuning_value(
         tuning.on_foot.mouse_sensitivity = parse_float_clamped(value, 0.12f, 0.01f, 1.0f);
     } else if (key == "on_foot_invert_y") {
         tuning.on_foot.invert_y = parse_bool(value);
+    } else if (key == "on_foot_show_crosshair") {
+        tuning.on_foot.show_crosshair = parse_bool(value);
+    } else if (key == "on_foot_show_blaster") {
+        tuning.on_foot.show_blaster = parse_bool(value);
     } else if (key == "on_foot_convergence") {
         tuning.on_foot.convergence = parse_bool(value);
     } else if (key == "on_foot_convergence_range") {
@@ -378,6 +393,8 @@ void write_default_tuning_ini_locked() {
         "on_foot_mouse_sensitivity = " << d.on_foot.mouse_sensitivity << "\n"
         "flight_mouse_up_to_climb = " << d.flight_mouse_up_to_climb << "\n"
         "on_foot_invert_y = " << (d.on_foot.invert_y ? 1 : 0) << "\n"
+        "on_foot_show_crosshair = " << (d.on_foot.show_crosshair ? 1 : 0) << "\n"
+        "on_foot_show_blaster = " << (d.on_foot.show_blaster ? 1 : 0) << "\n"
         "; Blaster convergence onto the camera center ray. Range is in game units.\n"
         "on_foot_convergence = " << (d.on_foot.convergence ? 1 : 0) << "\n"
         "on_foot_convergence_range = " << d.on_foot.convergence_range << "\n"
@@ -475,6 +492,8 @@ void write_default_tuning_ini_locked() {
         "; throttle/brake stick axis instantly. Higher values smooth those\n"
         "; changes so the bike camera/throttle axis is less abrupt.\n"
         "bike_camera_smoothing = " << d.bike.camera_smoothing << "\n";
+    output.close();
+    if (output) state.saved_tuning = state.tuning;
 }
 
 void refresh_tuning_mtime_locked() {
@@ -504,9 +523,24 @@ void reload_tuning_if_changed_locked() {
     if (state.tuning_mtime_valid && mtime == state.tuning_mtime) {
         return;
     }
+    const bool reload = state.tuning_mtime_valid;
+    const auto session = state.tuning;
+    const auto saved = state.saved_tuning;
     state.tuning_mtime = mtime;
     state.tuning_mtime_valid = true;
     load_tuning_ini_locked();
+    state.saved_tuning = state.tuning;
+    // Cheats also writes this file. Retain pending Controls edits when
+    // unrelated keys change, but respect an explicit edit to the same key.
+    if (reload) {
+        for (const auto& row : tuning_rows) {
+            const float old = get_tuning_field(saved, row.field);
+            const float pending = get_tuning_field(session, row.field);
+            if (std::abs(pending-old) > 0.00001f &&
+                std::abs(get_tuning_field(state.tuning, row.field)-old) <= 0.00001f)
+                set_tuning_field(state.tuning, row.field, pending);
+        }
+    }
     std::printf(
         "[sote][controls-menu] reloaded CONTROLS_MODERN.INI "
         "(move_deadzone=%.2f move_sens=%.2f aim_deadzone=%.2f "
@@ -656,6 +690,7 @@ void initialize(const std::filesystem::path& data_directory) {
         refresh_tuning_mtime_locked();
     }
     reload_tuning_if_changed_locked();
+    std::copy_n(state.schemes, std::size(state.schemes), state.saved_schemes);
 }
 
 ControlScheme current_scheme(SchemeSlot slot) {
@@ -683,7 +718,7 @@ bool tuning_menu_row(int index, TuningMenuRow& row) {
     const TuningRowSpec& spec = tuning_rows[index];
     const float value = get_tuning_field(state.tuning, spec.field);
     std::snprintf(row.label, sizeof(row.label), "%s", spec.label);
-    if (spec.field == TuningField::FlightMouseY) {
+    if (spec.step == 1 && spec.maximum == 1) {
         row.slider[0] = 0;
         std::snprintf(row.value, sizeof(row.value), "%s", value ? "ON" : "OFF");
         return true;
@@ -719,6 +754,15 @@ void adjust_tuning_menu_row(int index, int direction, bool cycle) {
         spec.minimum,
         spec.maximum);
     set_tuning_field(state.tuning, spec.field, adjusted);
+}
+
+bool unsaved_changes() {
+    std::lock_guard lock{state.mutex};
+    if (!std::equal(std::begin(state.schemes), std::end(state.schemes), state.saved_schemes)) return true;
+    for (const auto& row : tuning_rows)
+        if (std::abs(get_tuning_field(state.tuning, row.field) -
+                     get_tuning_field(state.saved_tuning, row.field)) > 0.00001f) return true;
+    return false;
 }
 
 void persist_tuning() {
@@ -821,6 +865,8 @@ void persist() {
            << "\",\n  \"bike\": \""
            << name(state.schemes[static_cast<int>(SchemeSlot::Bike)])
            << "\"\n}\n";
+    output.close();
+    if (output) std::copy_n(state.schemes, std::size(state.schemes), state.saved_schemes);
 }
 
 ModernControlsTuning modern_controls_tuning() {

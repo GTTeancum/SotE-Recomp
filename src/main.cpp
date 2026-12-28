@@ -3997,7 +3997,8 @@ extern "C" void sote_diagnostic_active_player(uint8_t* rdram, uint32_t object) {
             sote::first_person_blaster::has_view_model(read_guest_half(rdram, object + 0xB8U)) &&
             read_guest_float(rdram, object + 0xB4U) > 0 &&
             read_guest_float(rdram, 0x800DEB78U) <= 0;
-        sote::first_person_blaster::animation.update(equipped ? object : 0,
+        sote::first_person_blaster::animation.update(equipped &&
+            sote::controls_menu::modern_controls_tuning().on_foot.show_blaster ? object : 0,
             read_guest_double(rdram, 0x8018E998U));
     }
     if (std::getenv("SOTE_DIAGNOSTIC_OFFSCREEN") == nullptr ||
@@ -4057,7 +4058,8 @@ extern "C" void sote_enter_player_controller(
         const bool equipped = read_guest_word(rdram, 0x800DD2B0) == 2 &&
             read_guest_word(rdram, 0x800D08A8) == 4 && !(flags & 0x400) &&
             read_guest_word(rdram, object) == 0x48756D54;
-        sote::first_person_blaster::animation.update(equipped ? object : 0,
+        sote::first_person_blaster::animation.update(equipped &&
+            sote::controls_menu::modern_controls_tuning().on_foot.show_blaster ? object : 0,
             read_guest_double(rdram, 0x8018E998U));
     }
     // The original game can revisit normal-looking controller actions while
@@ -4404,6 +4406,19 @@ extern "C" double sote_sanitize_frame_delta(double delta) {
 
 extern "C" void sote_sanitize_global_frame_delta(uint8_t* rdram) {
     const int event = static_cast<int16_t>(read_guest_half(rdram, 0x8013CE0E));
+    // Offscreen regression fixture for the Hoth walker introduction. Supply the
+    // native empty-wave condition; let 8008C9BC start the cutaway itself.
+    if (event == 3 && vi_count.load() >= 1350 && vi_count.load() < 1450 &&
+        std::getenv("SOTE_DIAGNOSTIC_OFFSCREEN")) {
+        static bool seeded = false;
+        const char* wave = std::getenv("SOTE_DIAGNOSTIC_HOTH_WAVE");
+        if (!seeded && wave && (*wave == '2' || *wave == '3') && !wave[1]) {
+            write_guest_word(rdram, 0x800E183CU, uint32_t(*wave - '2'));
+            write_guest_word(rdram, 0x800E1840U, 0x40000000U);
+            seeded = true;
+        }
+        if (seeded) write_guest_word(rdram, 0x800E1818U, 0);
+    }
     sote::graphics_menu::observe_story_event(event);
     const int camera = static_cast<int32_t>(read_guest_word(rdram, 0x800D08A8));
     // Native vehicle renderers hide their exterior model in camera 4.

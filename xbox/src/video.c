@@ -1245,6 +1245,16 @@ void xb_present_movie(const uint8_t* image,unsigned w,unsigned h,unsigned stride
     gameplay_gpu_pending=1;pending=0;stars_pending=0;
 }
 static void draw_aim_marker(uint8_t* rdram) {
+    if(MEM_H(0,(int32_t)0x8013CE0E)==2) {
+        if(MEM_H(0,(int32_t)0x800DD744)!=2)return;
+        const int w=pb_back_buffer_width(),h=pb_back_buffer_height();
+        const int x=(int)(xb_aspect_ui_x(26.0f,xb_wide_projection)*w/320.0f),size=h/36;
+        xb_gpu_flush();xb_gpu_invalidate_state();
+        for(int sign=-1;sign<=1;sign+=2)
+            for(int i=0;i<size;i++)
+                pb_fill(x-i,h*130/240+sign*(2*size-i),2*i+1,1,0xff64f6ff);
+        return;
+    }
     if(MEM_W(0,(int32_t)0x800DD2BC)==1 || !xb_reticle_visible())return;
     int h=pb_back_buffer_height(),x=pb_back_buffer_width()/2,y=h/2;
     float scale=h<540?.75f:h/720.f;

@@ -89,6 +89,33 @@ int main() {
         "actions follow saved retail preset and preserve Start");
     check(sote_modern_take_camera_request()==1 && sote_modern_take_camera_request()==0,
         "Modern requests native camera transition exactly once");
+    put(ram,0x800D08A8,int32_t(6));
+    sote_modern_begin(ram.data(),object);
+    check(reticle_visible(),"shoulder camera shows reticle");
+    put(ram,0x800D08A8,int32_t(-1));
+    sote_modern_begin(ram.data(),object);
+    check(!reticle_visible(),"camera blend clears reticle immediately");
+    put(ram,0x800D08A8,int32_t(2));
+    sote_modern_begin(ram.data(),object);
+    check(!reticle_visible(),"scripted camera suppresses reticle");
+    put(ram,0x800D08A8,int32_t(9));
+    put(ram,0x8018DDE8,int16_t(4));
+    put(ram,0x800E0EE4,uint32_t(1));
+    sote_modern_begin(ram.data(),object);
+    check(!reticle_visible(),"forced external camera hides marker even in slot four");
+    put(ram,0x800E0EE4,uint32_t(0));
+    sote_modern_begin(ram.data(),object);
+    check(!reticle_visible(),"player-selected external camera hides the reticle");
+    put(ram,0x800D08A8,int32_t(7));
+    sote_modern_begin(ram.data(),object);
+    check(reticle_visible(),"return to third person restores reticle");
+    put(ram,0x800D08A8,int32_t(9));
+    sote_modern_begin(ram.data(),object);
+    check(!reticle_visible(),"manual external view clears an active reticle immediately");
+    put(ram,0x8018DDE8,int16_t(0));
+    put(ram,0x800D08A8,int32_t(4));
+    sote_modern_begin(ram.data(),object);
+    check(reticle_visible(),"return to first person restores reticle");
     const uint32_t cameras=0x80210000;
     put(ram,0x800D08A0,cameras);
     put(ram,object+0x108,1.0f);
@@ -225,6 +252,12 @@ int main() {
         get<float>(ram,stack+0xD4)==get<float>(ram,stack+0xE0) &&
         get<uint32_t>(ram,object+0x1B4)==0x80123450,
         "train camera and weapon share pitch without overwriting actor pointer");
+    put(ram,0x800D08A8,int32_t(9));
+    sote_modern_train_begin(ram.data(),object);
+    check(aiming_active() && !reticle_visible(),"train external view hides reticle without disabling input");
+    put(ram,0x800D08A8,int32_t(4));
+    sote_modern_train_begin(ram.data(),object);
+    check(reticle_visible(),"train first person restores reticle");
     put<float>(ram,0x800E57B8,1);
     sote_modern_train_begin(ram.data(),object);
     auto train_blocked=ram;

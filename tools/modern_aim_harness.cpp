@@ -19,7 +19,7 @@ template<class T> T get(uint8_t* r,uint32_t a) { T v;std::memcpy(&v,r+((a&0x7fff
 int failures=0, calls=0;
 float wall=100;
 bool ceiling_test=false;
-bool camera_query_test=false;
+bool camera_query_test=false, chase_test=false;
 float extra_object_distance=-1;
 float camera_world_distance=-1;
 bool blocked_target=false;
@@ -40,11 +40,12 @@ extern "C" void func_800654A0(uint8_t* ram,recomp_context* c) {
     if(ceiling_test) fraction=delta.z>0 ? (8.0f-from.z)/delta.z : -1;
     c->f0.fl=(fraction>=0 && fraction<=1) ? norm(delta)*fraction : -1;
     const uint32_t extra_objects=get<uint32_t>(ram,uint32_t(c->r29)+0x18);
-    check(extra_objects==uint32_t(!(ceiling_test||camera_query_test)),
+    check(chase_test || extra_objects==uint32_t(!(ceiling_test||camera_query_test)),
         "camera uses the native camera query, projectiles retain the extra-object pass");
+    if(chase_test && extra_objects && from.y < -2)c->f0.fl=5;
     if(extra_objects && extra_object_distance>=0)c->f0.fl=extra_object_distance;
     if(camera_query_test && camera_world_distance>=0)c->f0.fl=camera_world_distance;
-    put<uint32_t>(ram,uint32_t(c->r7),0);
+    put<uint32_t>(ram,uint32_t(c->r7),chase_test && extra_objects && from.y < -2 ? player : 0);
     // Destroy scratch registers to verify no changes leak into the spawn.
     c->r4=0; c->r16=0; c->f12.fl=999;
     check(c->f_odd == (c->mips3_float_mode ? &c->f1.u32l : &c->f0.u32h),
@@ -107,8 +108,55 @@ int main(int argc,char** argv) {
     wall=100;put(ram,vel,Vec{0,20,0});sote_modern_projectile(ram,&c);
     check(std::memcmp(&c,&wide_context,sizeof(c))==0,"FR=1 spawn registers preserved");
     c.mips3_float_mode=false; c.f_odd=&c.f0.u32h;
+    // Present the same self-hit to both views. Only the third-person
+    // camera may retrace beyond Dash, even with the viewmodel hidden.
+    chase_test=true;
+    wall=12;
+    for (int event : {4,8}) {
+        put<int16_t>(ram,0x8013CE0E,event);
+        put<int16_t>(ram,0x8018DDE8,event==8 ? 5 : 0);
+        put<int32_t>(ram,0x800D08A8,4);
+        put(ram,vel,Vec{0,20,0});calls=0;
+        sote_modern_projectile(ram,&c);
+        check(calls==1 && get<Vec>(ram,vel).x==0,
+            "first person never retries a chase-camera self-hit");
+    }
+    put<int16_t>(ram,0x8013CE0E,4);
+    put<int16_t>(ram,0x8018DDE8,1);
+    put<int32_t>(ram,0x800D08A8,7);
+    calls=0;
+    wall=12;put(ram,vel,Vec{0,20,0});sote_modern_projectile(ram,&c);
+    auto chase=get<Vec>(ram,vel);
+    check(calls==4 && std::abs(chase.x*12/chase.y-1.2f)<.001f, "chase view ignores self before muzzle plane");
     wall=-4;put(ram,vel,Vec{0,20,0});sote_modern_projectile(ram,&c);
+    chase_test=false;
     check(get<Vec>(ram,vel).x==0,"surface behind muzzle cannot reverse shot");
+    // An actual projected muzzle must affect only the first-person shot.
+    // Leave the projection live through the switch, before the next render.
+    auto& pose=sote::first_person_blaster::animation;
+    pose.update(player,1.0/60);
+    sote::first_person_blaster::MuzzleView view{};
+    view.valid=true;view.player=player;
+    view.unproject[2]={.25f,1,0,0};
+    view.unproject[3]={.25f,-1,0,1};
+    pose.set_view(view);
+    put(ram,camera+0x44,Vec{0,-2,0});
+    wall=12;
+    for (bool first : {true,false,true}) {
+        put<int16_t>(ram,0x8018DDE8,first ? 0 : 1);
+        put<int32_t>(ram,0x800D08A8,first ? 4 : 7);
+        put(ram,pos,Vec{0,0,0});put(ram,vel,Vec{0,20,0});calls=0;
+        sote_modern_projectile(ram,&c);
+        const Vec start=get<Vec>(ram,pos), shot=get<Vec>(ram,vel);
+        check(first ? (calls==3 && start.x>.4f && shot.x<0) :
+                      (calls==2 && start.x==0 && shot.x==0),
+            "switching cameras isolates both launch origin and angle");
+        check(std::abs(start.x+(wall-start.y)*shot.x/shot.y)<.0001f,
+            "each view independently hits its own center");
+    }
+    pose.update(0,0);
+    put<int16_t>(ram,0x8018DDE8,5);put<int32_t>(ram,0x800D08A8,6);
+    put(ram,camera+0x44,Vec{1.2f,-8,1.2f});put(ram,pos,Vec{0,0,0});
     wall=2000;put(ram,vel,Vec{0,20,0});sote_modern_projectile(ram,&c);
     check(std::abs(get<Vec>(ram,vel).x/get<Vec>(ram,vel).y-1.2f/1492)<0.00001f,"sky uses finite convergence range");
     // Native eligible target in a small cone, at 50 units.
@@ -208,6 +256,12 @@ int main(int argc,char** argv) {
     sote_modern_projectile(ram, &c);
     put(ram, stack+0x68, player);
     check(!blaster.current().flash, "enemy fire cannot animate Dash's blaster");
+    put(ram,0x800D08A8,int32_t(9));
+    put(ram,0x8018DDE8,int16_t(4));
+    sote_modern_projectile(ram, &c);
+    check(!blaster.current().flash, "a stale first-person pose cannot fire after a camera switch");
+    put(ram,0x800D08A8,int32_t(4));
+    put(ram,0x8018DDE8,int16_t(0));
     sote_modern_projectile(ram, &c);
     check(blaster.current().flash && blaster.current().recoil == 1, "the player's native shot animates in Classic");
     for (int i=0; i<30; ++i) blaster.update(player, 1.0/60);

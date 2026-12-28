@@ -497,14 +497,23 @@ void test_flight_mouse_direction(const std::filesystem::path& scratch) {
     initialize(directory);
     check(modern_controls_tuning().flight_mouse_up_to_climb,
           "old INI preserves the flight mouse direction");
-    const int index = tuning_menu_row_count() - 1;
+    const int index = 9; // Invert Flight Mouse Y
     TuningMenuRow row{};
     check(tuning_menu_row(index, row) && std::string(row.value) == "ON",
           "flight menu shows the inherited direction");
+    check(!unsaved_changes(), "loaded tuning is clean");
+    adjust_tuning_menu_row(10, -1);
+    check(unsaved_changes() && !modern_controls_tuning().on_foot.show_crosshair &&
+          modern_controls_tuning().on_foot.show_blaster, "crosshair independent");
+    adjust_tuning_menu_row(10, 1);
+    check(!unsaved_changes(), "undo dismisses warning");
+    adjust_tuning_menu_row(11, -1);
     adjust_tuning_menu_row(index, -1);
     persist_tuning();
+    check(!unsaved_changes(), "Apply clears warning");
     initialize(directory);
     const auto tuning = modern_controls_tuning();
+    check(tuning.on_foot.show_crosshair && !tuning.on_foot.show_blaster, "blaster saved independently");
     check(tuning.on_foot.invert_y && !tuning.flight_mouse_up_to_climb,
           "flight pitch persists independently of on-foot pitch");
     check(tuning_menu_row(index, row) && std::string(row.value) == "OFF",

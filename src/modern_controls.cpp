@@ -130,8 +130,9 @@ bool aiming_active() { return active; }
 bool reticle_visible() {
     if (std::getenv("SOTE_DIAGNOSTIC_OFFSCREEN") &&
         std::getenv("SOTE_TEXTURE_PROOF_CAMERA")) return false;
-    const int64_t age = milliseconds() - last_aiming_ms.load(std::memory_order_relaxed);
-    return age >= 0 && age < 150;
+    const int64_t last = last_aiming_ms.load(std::memory_order_relaxed);
+    const int64_t age = milliseconds() - last;
+    return last != 0 && age >= 0 && age < 150;
 }
 uint16_t map_buttons(uint16_t canonical) {
     uint16_t result = canonical & ~uint16_t(0xE03E);
@@ -221,6 +222,7 @@ extern "C" void sote_modern_begin(uint8_t* ram, uint32_t object) {
             read<uint32_t>(ram,object+0x74),read<float>(ram,0x800DEB78),read<int16_t>(ram,object+0xB8));
     }
     if (!active) {
+        last_aiming_ms.store(0, std::memory_order_relaxed);
         quick_turn_remaining = quick_turn_yaw_rate = 0;
         quick_turn_requested = false; recenter_requested = false;
         // Menus, movies and focus loss temporarily disconnect input. Preserve
@@ -237,6 +239,7 @@ extern "C" void sote_modern_begin(uint8_t* ram, uint32_t object) {
     frame.move = shape_stick(frame.move, tuning.movement_deadzone, 1.0f);
     frame.look = shape_stick(frame.look, tuning.aim_deadzone, tuning.aim_curve);
     if (blocked(ram, object)) {
+        last_aiming_ms.store(0, std::memory_order_relaxed);
         quick_turn_remaining = quick_turn_yaw_rate = 0;
         quick_turn_requested = false; recenter_requested = false;
         if (dead(ram, object)) {
@@ -250,7 +253,11 @@ extern "C" void sote_modern_begin(uint8_t* ram, uint32_t object) {
                 read<float>(ram,0x800DEB78));
         active = false; return;
     }
-    last_aiming_ms.store(now, std::memory_order_relaxed);
+    // Mode 9 is external whether selected by the player or a script.
+    // The train uses its own camera mapping, but shares this exclusion.
+    const auto mode = read<int32_t>(ram, 0x800D08A8);
+    const bool player_view = mode != 9 && (level_event == 8 || (mode >= 4 && mode <= 7));
+    last_aiming_ms.store(tuning.show_crosshair && player_view ? now : 0, std::memory_order_relaxed);
     const bool proof_camera_reselect = std::getenv("SOTE_TEXTURE_PROOF_CAMERA") &&
         std::getenv("SOTE_DIAGNOSTIC_OFFSCREEN") &&
         read<int16_t>(ram,0x8018DDE8) != 5;

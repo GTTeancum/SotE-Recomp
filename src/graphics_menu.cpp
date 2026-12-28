@@ -107,6 +107,7 @@ struct MenuState {
     TopCategory category = TopCategory::Graphics;
     int original_selection = 52;
     int submenu_selection = 1;
+    bool controls_warning = false;
     uint16_t previous_navigation = 0;
     uint16_t repeat_direction = 0;
     std::chrono::steady_clock::time_point repeat_at{};
@@ -684,6 +685,13 @@ void adjust_selected_setting_locked(int direction) {
     }
 }
 
+// Rows 77-79 belong to the footer. Scroll the ten native tuning pairs
+// together in both the guest text table and the host snapshot.
+int first_tuning_row() {
+    return std::clamp(state.submenu_selection - 12, 0,
+        std::max(0, sote::controls_menu::tuning_menu_row_count() - 10));
+}
+
 void draw_controls_submenu(uint8_t* rdram) {
     for (int row = 52; row < 80; ++row) {
         hide_row(rdram, row);
@@ -743,14 +751,14 @@ void draw_controls_submenu(uint8_t* rdram) {
         value_color(2));
 
     const int tuning_count = sote::controls_menu::tuning_menu_row_count();
-    for (int index = 0; index < tuning_count; ++index) {
+    for (int index = first_tuning_row(); index < std::min(tuning_count, first_tuning_row() + 10); ++index) {
         sote::controls_menu::TuningMenuRow row{};
         if (!sote::controls_menu::tuning_menu_row(index, row)) {
             continue;
         }
         const int selection = index + 3;
-        const int text_row = 57 + index * 2;
-        const int y = first_y + (index + 2) * row_step;
+        const int text_row = 57 + (index - first_tuning_row()) * 2;
+        const int y = first_y + (index - first_tuning_row() + 2) * row_step;
         char label[48];
         char value[64];
         std::snprintf(label, sizeof(label), "~s%s", row.label);
@@ -1419,6 +1427,17 @@ void filter_input(uint16_t* buttons, float* x, float* y) {
     }
     *buttons &= static_cast<uint16_t>(~(n64_dl | n64_dr | n64_l | n64_r));
     *x = 0.0f;
+    const bool leaving_controls = horizontal != 0 || (pressed & n64_b) ||
+        (confirm && state.submenu_selection == 0);
+    if (state.submenu_active && state.category == TopCategory::Controls &&
+        leaving_controls && !state.controls_warning && sote::controls_menu::unsaved_changes()) {
+        state.controls_warning = true;
+        state.submenu_selection = 3 + sote::controls_menu::tuning_menu_row_count();
+        state.menu_sound_pending = true;
+        consume_menu_input();
+        return;
+    }
+    if (pressed) state.controls_warning = false;
     if (horizontal != 0) {
         state.menu_sound_pending = true;
         switch_page_locked(horizontal);
@@ -1637,25 +1656,29 @@ void decorate_native_snapshot(sote::menu_skin::Snapshot& view) {
                 "Set Modern horizontal aiming speed in degrees per second.",
                 "Set Modern vertical aiming speed in degrees per second.",
                 "Adjust mouse movement sensitivity for Modern aiming.",
-                "Turn on to pitch the snowspeeder or Outrider up when you move the mouse up."};
+                "Turn on to pitch the snowspeeder or Outrider up when you move the mouse up.",
+                "Show the Modern aiming marker on foot.",
+                "Show the arm and blaster. Off uses the original firing position."};
             const int index = state.submenu_selection - 3;
             view.option_help = index >= 0 && index < static_cast<int>(std::size(tuning_help)) ? tuning_help[index] :
                 state.submenu_selection == 4 + controls_menu::tuning_menu_row_count() ?
                 "Change keyboard, mouse-button and gamepad bindings for every gameplay context." :
                 "Save control schemes and tuning settings.";
         }
+        if (state.controls_warning)
+            view.option_help = "Unsaved changes. Apply to save, or go back or change page to keep for this session.";
         put(52, controls_header, 160, 50);
         put(53, "On Foot", 52, 66, 1);
         put(54, controls_menu::current_scheme(controls_menu::SchemeSlot::OnFoot) == controls_menu::ControlScheme::Modern ? "Modern" : "Classic", 166, 66, 1);
         put(55, "Speeder Bike", 52, 78, 2);
         put(56, controls_menu::current_scheme(controls_menu::SchemeSlot::Bike) == controls_menu::ControlScheme::Modern ? "Modern" : "Classic", 166, 78, 2);
         const int tuning_count = controls_menu::tuning_menu_row_count();
-        for (int index = 0; index < tuning_count; ++index) {
+        for (int index = first_tuning_row(); index < std::min(tuning_count, first_tuning_row() + 10); ++index) {
             controls_menu::TuningMenuRow row{};
             if (!controls_menu::tuning_menu_row(index, row)) continue;
             const int selection = index + 3;
-            const int text_row = 57 + index * 2;
-            const int y = 66 + (index + 2) * 12;
+            const int text_row = 57 + (index - first_tuning_row()) * 2;
+            const int y = 66 + (index - first_tuning_row() + 2) * 12;
             put(text_row, row.label, 52, y, selection);
             put(text_row + 1, std::string{row.slider} + " " + row.value, 166, y, selection);
         }

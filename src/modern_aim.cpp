@@ -67,6 +67,51 @@ bool visible(uint8_t* ram,const recomp_context& ctx,Vec from,Vec to,uint32_t ign
     const Hit h=trace(ram,ctx,from,to,ignore);
     return std::isfinite(h.distance) && (h.distance<0 || h.distance>=length(to-from)-0.02f || h.object==target);
 }
+
+struct ShotAim { Vec target, direction; float distance; };
+
+// The eye already looks past Dash. Never advance this ray to the chase
+// camera's recovery plane, even if the projectile query reports Dash.
+bool first_person_aim(uint8_t* ram,const recomp_context& ctx,Vec eye,Vec forward,
+                      Vec muzzle,uint32_t ignore,float range,ShotAim& aim) {
+    const Hit hit=trace(ram,ctx,eye,eye+forward*range,ignore);
+    if (!std::isfinite(hit.distance)) return false;
+    const float distance=hit.distance>=0 ? std::min(hit.distance,range) : range;
+    const Vec target=eye+forward*distance;
+    if (dot(target-muzzle,forward)<=0.05f) return false;
+    aim={target,unit(target-muzzle),distance};
+    return true;
+}
+
+bool third_person_aim(uint8_t* ram,const recomp_context& ctx,Vec eye,Vec forward,
+                      Vec muzzle,uint32_t ignore,uint32_t shooter,float range,ShotAim& aim) {
+    const Vec end=eye+forward*range;
+    Hit center=trace(ram,ctx,eye,end,ignore);
+    if (!std::isfinite(center.distance)) return false;
+    const float depth=dot(muzzle-eye,forward);
+    if (center.object==shooter && center.distance>=0 && center.distance<=depth+0.05f &&
+        depth>0 && depth<range) {
+        // In the centered chase view the extra-object pass can intersect
+        // Dash between eye and hand. Keep real walls in that segment, then
+        // resume the full projectile query on the same ray at muzzle depth.
+        const Vec plane=eye+forward*depth;
+        const Hit cover=trace(ram,ctx,eye,plane,ignore,TraceKind::Camera);
+        if (std::getenv("SOTE_TRACE_MODERN_AIM"))
+            std::printf("[sote][aim-near] hit=%08X ignore=%08X distance=%.3f depth=%.3f cover=%.3f\n",
+                center.object,ignore,center.distance,depth,cover.distance);
+        if (!std::isfinite(cover.distance) || cover.distance>=0) return false;
+        center=trace(ram,ctx,plane,end,ignore);
+        if (!std::isfinite(center.distance)) return false;
+        if (center.distance>=0) center.distance+=depth;
+    }
+    const float distance=center.distance>=0 ? std::min(center.distance,range) : range;
+    Vec target=eye+forward*distance;
+    // A surface between eye and muzzle must not turn a shot backwards.
+    if (dot(target-muzzle,forward)<=0.05f) return false;
+    Vec direction=unit(target-muzzle);
+    aim={target,direction,distance};
+    return true;
+}
 }
 
 extern "C" void sote_modern_projectile(uint8_t* ram, void* context) {
@@ -80,12 +125,19 @@ extern "C" void sote_modern_projectile(uint8_t* ram, void* context) {
     if (!address(uint32_t(ctx.r17),4)) return;
     const uint32_t projectile=read<uint32_t>(ram,uint32_t(ctx.r17))+uint32_t(ctx.r16);
     if (!address(projectile,0xb0)) return;
-    sote::first_person_blaster::animation.fire(shooter);
+    const int camera_slot=read<int16_t>(ram,0x8018DDE8);
+    const int mode=read<int32_t>(ram,0x800D08A8);
+    const bool first_person=mode==4 &&
+        (camera_slot==0 || read<int16_t>(ram,0x8013CE0E)==8);
+    // The projection belongs to the last rendered frame. Camera cycling
+    // can precede the next pose update, so validate the live view at fire.
+    // The pose owner is cleared whenever the blaster is hidden.
     // First person draws its own arm in front of the camera, so the native
     // muzzle (Dash's third-person hand) is somewhere else on screen. Start
     // the bolt on the ray through the drawn muzzle, at the native muzzle's
     // distance from the eye, unless scenery is in the way (#45).
-    {
+    if (first_person) {
+        sote::first_person_blaster::animation.fire(shooter);
         std::array<float,3> near_point{}, far_point{};
         const uint32_t camera=read<uint32_t>(ram,0x800D08A4);
         if (address(shooter,0x74) && address(camera,0x80) &&
@@ -118,7 +170,6 @@ extern "C" void sote_modern_projectile(uint8_t* ram, void* context) {
     }
     if (!sote::modern_controls::owns_player(shooter) || !address(shooter,0x250)) return;
     const auto settings=sote::controls_menu::modern_controls_tuning().on_foot;
-    const int camera_slot=read<int16_t>(ram,0x8018DDE8);
     // Native death, camera switching and terrain transitions can select a
     // different camera without changing the player object. The visible
     // reticle still belongs to the live view, so converge against that view
@@ -134,13 +185,14 @@ extern "C" void sote_modern_projectile(uint8_t* ram, void* context) {
         dot(forward,forward)<0.9f || length(eye-muzzle)>40.0f) return;
     const uint32_t ignore=read<uint32_t>(ram,shooter+0x70);
     if (!address(ignore,0x20)) return;
-    const Hit center=trace(ram,ctx,eye,eye+forward*settings.convergence_range,ignore);
-    if (!std::isfinite(center.distance)) return;
-    const float distance=center.distance>=0 ? std::min(center.distance,settings.convergence_range) : settings.convergence_range;
-    Vec target=eye+forward*distance;
-    // A surface between eye and muzzle must not turn a shot backwards.
-    if (dot(target-muzzle,forward)<=0.05f) return;
-    Vec direction=unit(target-muzzle);
+    ShotAim aim;
+    if (first_person) {
+        if (!first_person_aim(ram,ctx,eye,forward,muzzle,ignore,settings.convergence_range,aim)) return;
+    } else {
+        if (mode==4 || mode==-1) return; // Inconsistent or blending camera.
+        if (!third_person_aim(ram,ctx,eye,forward,muzzle,ignore,shooter,settings.convergence_range,aim)) return;
+    }
+    auto [target,direction,distance]=aim;
     uint32_t assisted=0;
     if (settings.magnetism_strength>0) {
         const uint32_t pool=0x80112838;
