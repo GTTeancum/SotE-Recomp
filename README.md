@@ -2,9 +2,9 @@
 
 **[Report bugs / request features](https://github.com/GTTeancum/SotE-Recomp/issues)**
 
-**[Download 0.9.11](https://github.com/GTTeancum/SotE-Recomp/releases/tag/0.9.11)** · [Release notes and setup](docs/RELEASE_0.9.11.md)
+**[Download 0.9.12](https://github.com/GTTeancum/SotE-Recomp/releases/tag/0.9.12)** · [Release notes and setup](docs/RELEASE_0.9.12.md)
 
-[Windows x64](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.11/SotE-Recomp-0.9.11.zip) · [Linux x86-64 (experimental)](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.11/SotE-Recomp-0.9.11-linux-x86_64.tar.gz) · [Original Xbox](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.11/SotE-Recomp-0.9.11-original-xbox.zip)
+[Windows x64](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.12/SotE-Recomp-0.9.12.zip) · [Linux x86-64 (experimental)](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.12/SotE-Recomp-0.9.12-linux-x86_64.tar.gz) · [Original Xbox](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.12/SotE-Recomp-0.9.12-original-xbox.zip)
 
 This project uses N64Recomp to bring the Nintendo 64 version of *Star Wars: Shadows of the Empire* to Windows, Linux and original Xbox.
 
@@ -36,7 +36,7 @@ requirements. Game files and replacement artwork are separately owned. See
 
 [![Full Original Xbox sleeve for Shadows of the Empire: Recompiled](docs/artwork/shadows-of-the-empire-xbox-sleeve.jpg)](docs/artwork/shadows-of-the-empire-xbox-sleeve.jpg)
 
-[Download the separate 0.9.11 Xbox artwork pack](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.11/SotE-Recomp-0.9.11-Xbox-Artwork.zip) for the printable sleeve, matching disc label, editable layouts, previews and XBMC4Gamers artwork.
+[Download the separate 0.9.12 Xbox artwork pack](https://github.com/GTTeancum/SotE-Recomp/releases/download/0.9.12/SotE-Recomp-0.9.12-Xbox-Artwork.zip) for the printable sleeve, matching disc label, editable layouts, previews and XBMC4Gamers artwork.
 
 The [original North American PC cover scan](https://en.wikipedia.org/wiki/File:Star_Wars_-_Shadows_of_the_Empire_Coverart.png) is shown for reference. The Xbox sleeve adapts Greg Winters’s illustration, the original spine lettering, and the five back-panel screenshots from the [1997 German PC packaging](https://bigboxcollection.com/ShadowsOfTheEmpire.3DBox). The included dashboard pack uses screenshots from this project.
 
@@ -165,14 +165,14 @@ to build your own HD pack.
 
 ## Status
 
-The 0.9.11 Windows release is playable. Graphics, music and sound effects,
+The 0.9.12 Windows release is playable. Graphics, music and sound effects,
 keyboard and controller input, rumble, EEPROM saves, widescreen rendering,
 MSAA, and the in-game graphics/options hooks are connected. Automated crash
 testing navigates the in-game Change Level menu and has exercised all ten
 levels. Longer input-driven runs cover on-foot, speeder bike, spacecraft,
 turret, and jetpack gameplay paths.
 
-The 0.9.11 Windows release contains the executable, required runtime DLLs, documentation,
+The 0.9.12 Windows release contains the executable, required runtime DLLs, documentation,
 license notices and both active texture packs. Your settings are created when
 you run the game. It does not include a ROM, `main.bin`, saves, PC music, voices
 or movies.

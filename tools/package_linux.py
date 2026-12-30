@@ -29,9 +29,9 @@ def sha(path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--version', default='0.9.11')
+    ap.add_argument('--version', default='0.9.12')
     ap.add_argument('--build', default='build/linux')
-    ap.add_argument('--output', default='build/release-0.9.11-linux')
+    ap.add_argument('--output', default='build/release-0.9.12-linux')
     ap.add_argument('--deps', default='.local/linux/deps')
     ap.add_argument('--textures', default='SotE_Recompiled/textures')
     args = ap.parse_args()
@@ -132,7 +132,7 @@ exec "$APP_DIR/sote_recomp" "$@"
                     source_executable_sha256=sha(source), executable_sha256=sha(stage / 'sote_recomp'),
                     required_symbol_versions=versions, build_system='Ubuntu 26.04.1 WSL2; Clang 21.1.8',
                     relocation='patchelf: executable $ORIGIN/lib; bundled libraries $ORIGIN',
-                    runtime_validation='Offscreen software Vulkan only; later blue-frame failure and WSL HD startup timeout remain open',
+                    runtime_validation='Offscreen software Vulkan only: Echo Base first person and Battle of Hoth rendered correctly in short 0.9.12 runs; hardware GPUs and Steam Deck untested',
                     bundled_libraries={name: sha(stage / 'lib' / name) for name in libraries})
     (stage / 'BUILD_INFO.json').write_text(json.dumps(metadata, indent=2) + '\n')
     required = ', '.join(f'{k}_{v}' for k, v in versions.items())

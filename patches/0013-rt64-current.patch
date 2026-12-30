@@ -11,10 +11,19 @@ index 79dfc38..1d3ab12 100644
  build_pixel_shader(  rt64 "src/shaders/PostBlendDitherNoisePS.hlsl" "src/shaders/PostBlendDitherNoiseSubPS.hlsl" "-D SUB_MODE")
  build_pixel_shader(  rt64 "src/shaders/PostBlendDitherNoisePS.hlsl" "src/shaders/PostBlendDitherNoiseSubNegativePS.hlsl" "-D SUB_MODE" "-D NEGATIVE_MODE")
 diff --git a/src/common/rt64_math.cpp b/src/common/rt64_math.cpp
-index c20fb51..550a60b 100644
+index c20fb51..29750c2 100644
 --- a/src/common/rt64_math.cpp
 +++ b/src/common/rt64_math.cpp
-@@ -52,7 +52,17 @@ namespace RT64 {
+@@ -4,6 +4,8 @@
+ 
+ #include "rt64_math.h"
+ 
++#include <algorithm>
++
+ #include <cassert>
+ #include <cmath>
+ #include <memory>
+@@ -52,7 +54,17 @@ namespace RT64 {
          v[2][2] = -vp[2][3];
          v[3][2] = -vp[3][3];
  
@@ -33,6 +42,91 @@ index c20fb51..550a60b 100644
          p[3][2] = vp[3][2] - p[2][2] * v[3][2];
  
          p[0][0] = sqrtf(sqr(vp[0][0]) + sqr(vp[1][0]) + sqr(vp[2][0]));
+@@ -489,4 +501,65 @@ namespace RT64 {
+         ret.valid = true;
+         return ret;
+     }
+-};
+\ No newline at end of file
++
++    bool clippedTriangleBounds(const hlslpp::float4 (&clip)[3], const hlslpp::float3 &viewportScale, const hlslpp::float3 &viewportTranslate,
++        bool frontFacesOnly, hlslpp::float2 &boundsMin, hlslpp::float2 &boundsMax)
++    {
++        // Homogeneous screen positions. These are linear, so edges can be cut before dividing by W.
++        double h[3][3];
++        for (int i = 0; i < 3; i++) {
++            const double w = clip[i].w;
++            h[i][0] = double(clip[i].x) * viewportScale.x + w * viewportTranslate.x;
++            h[i][1] = -double(clip[i].y) * viewportScale.y + w * viewportTranslate.y;
++            h[i][2] = w;
++        }
++
++        if (frontFacesOnly) {
++            // The sign of this determinant is the winding of the visible part, no matter how many vertices are behind the eye.
++            const double winding =
++                h[0][0] * (h[1][1] * h[2][2] - h[1][2] * h[2][1]) -
++                h[0][1] * (h[1][0] * h[2][2] - h[1][2] * h[2][0]) +
++                h[0][2] * (h[1][0] * h[2][1] - h[1][1] * h[2][0]);
++            if (winding > 0.0) {
++                return false;
++            }
++        }
++
++        // The projection grows without limit towards the eye plane, so the bounds only need to exceed any scissor there.
++        const double Limit = 16384.0;
++        const double MinW = 1.0 / 65536.0;
++        double lo[2] = { Limit, Limit };
++        double hi[2] = { -Limit, -Limit };
++        bool visible = false;
++        auto addPoint = [&](double x, double y, double w) {
++            const double screen[2] = { x / w, y / w };
++            for (int axis = 0; axis < 2; axis++) {
++                const double s = std::min(std::max(screen[axis], -Limit), Limit);
++                lo[axis] = std::min(lo[axis], s);
++                hi[axis] = std::max(hi[axis], s);
++            }
++
++            visible = true;
++        };
++
++        for (int i = 0; i < 3; i++) {
++            const double *a = h[i];
++            const double *b = h[(i + 1) % 3];
++            if (a[2] >= MinW) {
++                addPoint(a[0], a[1], a[2]);
++            }
++
++            if ((a[2] >= MinW) != (b[2] >= MinW)) {
++                const double t = (MinW - a[2]) / (b[2] - a[2]);
++                addPoint(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, MinW);
++            }
++        }
++
++        if (visible) {
++            boundsMin = hlslpp::float2(float(lo[0]), float(lo[1]));
++            boundsMax = hlslpp::float2(float(hi[0]), float(hi[1]));
++        }
++
++        return visible;
++    }
++};
+diff --git a/src/common/rt64_math.h b/src/common/rt64_math.h
+index f555048..4050eba 100644
+--- a/src/common/rt64_math.h
++++ b/src/common/rt64_math.h
+@@ -40,6 +40,12 @@ namespace RT64 {
+     hlslpp::float4x4 recomposeMatrix(const hlslpp::quaternion& rotation, const hlslpp::float3& scale, const hlslpp::float3& skew,
+         const hlslpp::float3& translation, const hlslpp::float4& perspective);
+     
++    // Screen bounds of the part of a triangle in front of the eye. Takes clip space positions, since the
++    // perspective divide mirrors vertices behind the eye. Returns false if nothing is in front of the eye,
++    // or if the triangle faces away and front faces are the only ones that should be considered.
++    bool clippedTriangleBounds(const hlslpp::float4 (&clip)[3], const hlslpp::float3 &viewportScale, const hlslpp::float3 &viewportTranslate,
++        bool frontFacesOnly, hlslpp::float2 &boundsMin, hlslpp::float2 &boundsMax);
++
+     struct DecomposedTransform {
+         hlslpp::quaternion rotation;
+         hlslpp::float3 scale;
 diff --git a/src/gbi/rt64_gbi.cpp b/src/gbi/rt64_gbi.cpp
 index 7006549..f891b53 100644
 --- a/src/gbi/rt64_gbi.cpp
@@ -175,7 +269,7 @@ index 87392d0..2d7e76f 100644
  
                  if (viewProjMap.mapped) {
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 3227ab1..1c19594 100644
+index 3227ab1..f06f3da 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
 @@ -8,8 +8,393 @@
@@ -580,7 +674,7 @@ index 3227ab1..1c19594 100644
      }
  
      void PresentQueue::advanceToNextPresent() {
-@@ -115,10 +501,13 @@ namespace RT64 {
+@@ -115,6 +501,9 @@ namespace RT64 {
          }
  
          RenderTarget *colorTarget = nullptr;
@@ -590,10 +684,6 @@ index 3227ab1..1c19594 100644
          int32_t framesToPresent = 1;
          bool lockedWorkloadMutex = false;
          InterpolatedFrameCounters &frameCounters = ext.sharedResources->interpolatedFrames[ext.sharedResources->interpolatedFramesIndex];
- 
-         // TODO: There's a possible race condition interactions that can happen while the workload
-         // queue is rendering extra frames and the present event is processed while it's generating
-         // interpolated frames. When the framebuffer manager or the render target manager maps are
 @@ -139,6 +528,12 @@ namespace RT64 {
          // Attempt to find the matching framebuffer for the VI based on the origin address.
          // If that fails, we look at the shared storage.
@@ -849,7 +939,7 @@ index e08b02c..2549ad8 100644
 \ No newline at end of file
 +};
 diff --git a/src/hle/rt64_rdp_tmem.cpp b/src/hle/rt64_rdp_tmem.cpp
-index 6051f4e..7d076ff 100644
+index 6051f4e..a138e3a 100644
 --- a/src/hle/rt64_rdp_tmem.cpp
 +++ b/src/hle/rt64_rdp_tmem.cpp
 @@ -52,30 +52,48 @@ namespace RT64 {
@@ -927,7 +1017,7 @@ index 6051f4e..7d076ff 100644
 \ No newline at end of file
 +};
 diff --git a/src/hle/rt64_rdp_tmem.h b/src/hle/rt64_rdp_tmem.h
-index 3708220..38e0aa6 100644
+index 3708220..734f874 100644
 --- a/src/hle/rt64_rdp_tmem.h
 +++ b/src/hle/rt64_rdp_tmem.h
 @@ -5,6 +5,7 @@
@@ -955,6 +1045,48 @@ index 3708220..38e0aa6 100644
 -};
 \ No newline at end of file
 +};
+diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
+index ee2030b..b75b4b9 100644
+--- a/src/hle/rt64_rsp.cpp
++++ b/src/hle/rt64_rsp.cpp
+@@ -1130,7 +1130,21 @@ namespace RT64 {
+ 
+         bool visibleTri = true;
+         const bool usesCulling = geometryMode & cullBothMask;
+-        if (usesCulling) {
++        const auto &posTransformed = workload.drawData.posTransformed;
++        hlslpp::float2 boundsMin, boundsMax;
++        bool crossesEye = false;
++        for (int i = 0; i < 3; i++) {
++            crossesEye = crossesEye || (posTransformed[globalIndices[i]][3] <= 0.0f);
++        }
++
++        if (crossesEye) {
++            // Vertices behind the eye have mirrored screen positions. Using them directly makes a floor that runs
++            // under the camera look like it ends above the bottom of the screen, which shrinks the drawn region.
++            const hlslpp::float4 clip[3] = { posTransformed[globalIndices[0]], posTransformed[globalIndices[1]], posTransformed[globalIndices[2]] };
++            const interop::RSPViewport &viewport = viewportStack[viewportStackSize - 1];
++            visibleTri = clippedTriangleBounds(clip, viewport.scale, viewport.translate, usesCulling, boundsMin, boundsMax);
++        }
++        else if (usesCulling) {
+             const hlslpp::float3 U = posScreen[globalIndices[1]] - posScreen[globalIndices[0]];
+             const hlslpp::float3 V = posScreen[globalIndices[2]] - posScreen[globalIndices[0]];
+             const hlslpp::float3 N = hlslpp::cross(V, U);
+@@ -1142,7 +1156,13 @@ namespace RT64 {
+             fbPair.scissorRect.merge(scissorRect);
+ 
+             FixedRect drawRect;
+-            for (int i = 0; i < 3; i++) {
++            if (crossesEye) {
++                drawRect = FixedRect(
++                    int32_t(floorf(boundsMin.x) * 4.0f), int32_t(floorf(boundsMin.y) * 4.0f),
++                    int32_t(ceilf(boundsMax.x) * 4.0f), int32_t(ceilf(boundsMax.y) * 4.0f));
++            }
++
++            for (int i = 0; (i < 3) && !crossesEye; i++) {
+                 const hlslpp::float3 &v = posScreen[globalIndices[i]];
+                 drawRect.ulx = std::min(drawRect.ulx, int32_t(v[0] * 4.0f));
+                 drawRect.uly = std::min(drawRect.uly, int32_t(v[1] * 4.0f));
 diff --git a/src/hle/rt64_shared_queue_resources.h b/src/hle/rt64_shared_queue_resources.h
 index 8858dac..99feb28 100644
 --- a/src/hle/rt64_shared_queue_resources.h
@@ -977,7 +1109,7 @@ index 8858dac..99feb28 100644
 \ No newline at end of file
 +};
 diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
-index 2970e71..ee5fb57 100644
+index 2970e71..e4a948c 100644
 --- a/src/hle/rt64_state.cpp
 +++ b/src/hle/rt64_state.cpp
 @@ -6,6 +6,9 @@
@@ -1027,7 +1159,21 @@ index 2970e71..ee5fb57 100644
          // Add the draw call to the FB pair.
          GameCall gameCall;
          gameCall.callDesc = drawCall;
-@@ -777,6 +803,41 @@ namespace RT64 {
+@@ -554,6 +580,13 @@ namespace RT64 {
+             colorFb->clearChanged();
+             colorFb->addDitherPatterns(fbPair.ditherPatterns);
+ 
++            // Filling the image that is also bound as the depth image is a depth clear. The pair identifies it by itself, so it's
++            // recognized even when the game submits the clear in its own display list, ahead of the one that draws the scene.
++            // Rendering it as color would require a full color target and converting all of it to depth afterwards.
++            if (fbPair.fillRectOnly && (colorImg.address == depthImg.address) && (colorImg.siz == G_IM_SIZ_16b)) {
++                fbPair.fastPaths.clearDepthOnly = true;
++            }
++
+             RT64::Framebuffer *depthFb = nullptr;
+             if (fbPair.depthRead || fbPair.depthWrite) {
+                 if (!fbPair.drawDepthRect.isNull()) {
+@@ -777,6 +810,41 @@ namespace RT64 {
                          rdpTileCursor++;
                      }
                  }
@@ -1069,7 +1215,7 @@ index 2970e71..ee5fb57 100644
              }
          }
      }
-@@ -2656,6 +2717,28 @@ namespace RT64 {
+@@ -2656,6 +2724,28 @@ namespace RT64 {
  
      void State::advanceWorkload(Workload &workload, bool paused) {
          workload.workloadId = ++workloadId;
@@ -1098,7 +1244,7 @@ index 2970e71..ee5fb57 100644
          workload.presentId = presentId;
          workload.debuggerCamera = debuggerInspector.camera;
          workload.debuggerRenderer = debuggerInspector.renderer;
-@@ -2801,4 +2884,4 @@ namespace RT64 {
+@@ -2801,4 +2891,4 @@ namespace RT64 {
              break;
          }
      }

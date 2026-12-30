@@ -1,5 +1,6 @@
 #include "rt64_math.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -35,5 +36,40 @@ int main() {
             return 1;
         }
     }
+
+    // Echo Base floor in first person (#68): the near edge is behind the eye.
+    // Looking level down -Z from 3 units up, the floor covers every row from
+    // the horizon to the bottom of a 320x240 view.
+    const hlslpp::float3 scale(160, 120, 511), translate(160, 120, 511);
+    const auto project = [&](float x, float y, float z) {
+        return hlslpp::mul(hlslpp::float4(x, y, z, 1), projection);
+    };
+    const auto check = [](bool ok, const char* what) {
+        if (!ok) std::fprintf(stderr, "triangle bounds: %s\n", what);
+        return ok;
+    };
+    hlslpp::float2 lo, hi;
+    const hlslpp::float4 floor[3] = {project(-8, -3, 20), project(8, -3, 20), project(0, -3, -60)};
+    if (!check(RT64::clippedTriangleBounds(floor, scale, translate, false, lo, hi), "floor visible") ||
+        !check(float(hi.y) >= 240 && float(lo.y) > 120 && float(lo.y) < 140, "floor reaches the bottom row") ||
+        !check(float(lo.x) <= 0 && float(hi.x) >= 320, "floor spans the view")) return 1;
+    const hlslpp::float4 flipped[3] = {floor[0], floor[2], floor[1]};
+    if (!check(RT64::clippedTriangleBounds(floor, scale, translate, true, lo, hi) !=
+               RT64::clippedTriangleBounds(flipped, scale, translate, true, lo, hi), "only one winding faces the eye")) return 1;
+    const hlslpp::float4 behind[3] = {project(-8, -3, 20), project(8, -3, 20), project(0, -3, 60)};
+    if (!check(!RT64::clippedTriangleBounds(behind, scale, translate, false, lo, hi), "nothing visible behind the eye")) return 1;
+    // In front of the eye the result matches a plain projection, and so does its culling.
+    const hlslpp::float4 front[3] = {project(-2, -1, -10), project(3, 0, -12), project(0, 2, -9)};
+    hlslpp::float3 s[3];
+    float x0 = 1e9f, y1 = -1e9f;
+    for (int i = 0; i < 3; ++i) {
+        s[i] = (front[i].xyz / hlslpp::float3(front[i].w, -front[i].w, front[i].w)) * scale + translate;
+        x0 = std::min(x0, float(s[i].x));
+        y1 = std::max(y1, float(s[i].y));
+    }
+    const bool faces = float(hlslpp::cross(s[2] - s[0], s[1] - s[0]).z) >= 0;
+    if (!check(RT64::clippedTriangleBounds(front, scale, translate, true, lo, hi) == faces, "culling agrees in front") ||
+        !check(RT64::clippedTriangleBounds(front, scale, translate, false, lo, hi) &&
+            std::abs(float(lo.x) - x0) < 0.01f && std::abs(float(hi.y) - y1) < 0.01f, "bounds agree in front")) return 1;
     return 0;
 }
